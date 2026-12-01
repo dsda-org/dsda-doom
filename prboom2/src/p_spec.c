@@ -3051,12 +3051,11 @@ dboolean P_MobjInZDoomSector(mobj_t *mobj)
 // change button textures
 //
 // Reads and modifies globals:
-//  levelTimer, levelTimeCount,
+//  dmTimerLimit,
 //  levelFragLimit, levelFragLimitCount
 //
 
-static dboolean  levelTimer;
-static int      levelTimeCount;
+static int  dmTimerLimit;
 dboolean         levelFragLimit;      // Ty 03/18/98 Added -frags support
 int             levelFragLimitCount; // Ty 03/18/98 Added -frags support
 
@@ -3069,13 +3068,9 @@ void P_UpdateSpecials (void)
   // hexen_note: possibly not needed?
   if (!hexen)
   {
-    // Downcount level timer, exit level if elapsed
-    if (levelTimer == true)
-    {
-      levelTimeCount--;
-      if (!levelTimeCount)
-        G_ExitLevel(0);
-    }
+    // Exit level if dm timer limit is reached
+    if (dmTimerLimit > 0 && leveltime >= dmTimerLimit)
+      G_ExitLevel(0);
 
     // Check frag counters, if frag limit reached, exit level // Ty 03/18/98
     //  Seems like the total frags should be kept in a simple
@@ -3628,13 +3623,12 @@ static void P_EvaluateDeathmatchParams(void)
 {
   dsda_arg_t *arg;
 
-  levelTimer = false;
+  dmTimerLimit = -1;
 
   arg = dsda_Arg(dsda_arg_timer);
   if (arg->found && deathmatch)
   {
-    levelTimer = true;
-    levelTimeCount = arg->value.v_int * 60 * TICRATE;
+    dmTimerLimit = arg->value.v_int * 60 * TICRATE;
   }
 
   levelFragLimit = false;
