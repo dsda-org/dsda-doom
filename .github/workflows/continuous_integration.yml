@@ -35,7 +35,7 @@ jobs:
               -DCMAKE_IGNORE_PATH="C:/Strawberry/perl/bin;C:/Strawberry/c/lib"
 
           - name: "macOS universal (vcpkg)"
-            os: macos-latest
+            os: macos-15
             build_type: "Release"
             vcpkg: true
             triplet: arm64-osx
