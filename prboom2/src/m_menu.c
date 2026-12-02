@@ -5909,6 +5909,13 @@ static dboolean M_InactiveMenuResponder(int ch, int action, event_t* ev)
     // return true;
   }
 
+  // Walkcamera mode on the main menu demo?
+  if (!in_game && walkcamera.type != 0 &&
+      dsda_InputActivated(dsda_input_fire))
+  {
+    return false;
+  }
+
   // Pop-up Main menu?
   if (ch == KEYD_ESCAPE || action == MENU_ESCAPE ||
       (!in_game && (ch == KEYD_ENTER || ch == KEYD_SPACEBAR || ch == KEYD_KEYPADENTER ||
