@@ -368,8 +368,13 @@ static dboolean M_MouseUpdateMainHover(void)
   if (menu_mouse_hover_main != index)
   {
     menu_mouse_hover_main = index;
-    itemOn = index;
-    S_StartOptionalSound(g_sfx_mnumov, g_sfx_menu, true);
+
+    // [AR] If item is already selected, don't replay the sound
+    if (itemOn != index)
+    {
+      itemOn = index;
+      S_StartOptionalSound(g_sfx_mnusel, g_sfx_itemup, true); // Use more subtle sound for mouse hover
+    }
   }
 
   return true;
@@ -1146,6 +1151,10 @@ static dboolean M_MouseSoundSliderTitleAtPointer(void)
 
 static dboolean M_MouseMotionResponder(void)
 {
+  // [AR] Don't play sound when hovering over messages
+  if (messageToPrint)
+    return true;
+
   if (menu_mouse_drag_setup >= 0 && (menu_mouse_buttons & MENU_MOUSE_LEFT))
     return M_MouseSetSetupThermo(menu_mouse_drag_setup);
 
@@ -1249,17 +1258,44 @@ static dboolean M_MouseButtonResponder(event_t *ev)
   return false;
 }
 
+static dboolean M_MousePromptResponder(event_t *ev)
+{
+  int buttons = ev->data1.i;
+  int pressed = buttons & ~menu_mouse_buttons;
+
+  menu_mouse_buttons = buttons;
+
+  if (pressed & MENU_MOUSE_RIGHT)
+    return M_MouseMenuAction(MENU_BACKSPACE, ev);
+
+  if (pressed & MENU_MOUSE_LEFT)
+    return M_MouseMenuAction(MENU_ENTER, ev);
+
+  return true; // Ignore other mouse input
+}
+
 static dboolean M_MouseResponder(event_t *ev)
 {
-  int action = M_MouseWheelAction(ev);
+  int wheel_action = M_MouseWheelAction(ev);
 
   if (!dsda_IntConfig(dsda_config_mouse_menu_navigation))
     return false;
 
+  // [AR] While prompts are active, don't allow the mouse to select or change anything
+  if (delete_verify)
+  {
+    if (ev->type == ev_mouse)
+      return M_MousePromptResponder(ev);
+
+    // Ignore mouse movement / mousewheel
+    if (ev->type == ev_mousemotion || wheel_action != MENU_NULL)
+      return true;
+  }
+
   if (!menuactive && !messageToPrint)
   {
-    dboolean click_to_open_menu = (gamestate == GS_DEMOSCREEN ||
-                                  reelplayback);
+    dboolean click_to_open_menu = (gamestate == GS_DEMOSCREEN || reelplayback) &&
+                                  (walkcamera.type == 0);
 
     if (click_to_open_menu && ev->type == ev_mouse &&
         (ev->data1.i & MENU_MOUSE_LEFT))
@@ -1279,10 +1315,10 @@ static dboolean M_MouseResponder(event_t *ev)
     return false;
   }
 
-  if (M_MouseWheelResponder(ev, action))
+  if (M_MouseWheelResponder(ev, wheel_action))
     return true;
 
-  if (action != MENU_NULL)
+  if (wheel_action != MENU_NULL)
     return false;
 
   if (ev->type != ev_mouse && ev->type != ev_mousemotion)
