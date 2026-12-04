@@ -35,7 +35,7 @@ jobs:
               -DCMAKE_IGNORE_PATH="C:/Strawberry/perl/bin;C:/Strawberry/c/lib"
 
           - name: "macOS universal (vcpkg)"
-            os: macos-latest
+            os: macos-15
             build_type: "Release"
             vcpkg: true
             triplet: arm64-osx
@@ -70,11 +70,11 @@ jobs:
               build/*.appimage
               build/*.appimage.zsync
 
-          - name: "macOS arm64 (brew)"
-            os: macos-latest
+          - name: "macOS x64 (brew)"
+            os: macos-15-intel
             build_type: "Release"
             extra_options: "-G Ninja"
-            package_name: "mac_arm64"
+            package_name: "mac_x64"
             shell: bash
             artifact-path: build/*.zip
 
