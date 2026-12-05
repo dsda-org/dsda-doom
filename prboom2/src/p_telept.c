@@ -519,6 +519,15 @@ int EV_SilentLineTeleport(line_t *line, int side, mobj_t *thing,
         fixed_t s = finesine[angle>>ANGLETOFINESHIFT];
         fixed_t c = finecosine[angle>>ANGLETOFINESHIFT];
 
+        // Get original thing position and angle
+        fixed_t oldx = thing->x;
+        fixed_t oldy = thing->y;
+        fixed_t oldz = thing->z;
+        fixed_t oldprevx = thing->PrevX;
+        fixed_t oldprevy = thing->PrevY;
+        fixed_t oldprevz = thing->PrevZ;
+        angle_t oldangle = thing->angle;
+
         // Maximum distance thing can be moved away from interpolated
         // exit, to ensure that it is on the correct side of exit linedef
         int fudge = FUDGEFACTOR;
@@ -570,10 +579,6 @@ int EV_SilentLineTeleport(line_t *line, int side, mobj_t *thing,
         if (!P_TeleportMove(thing, x, y, false)) /* killough 8/9/98 */
           return 0;
 
-        // e6y
-        if (player && player->mo == thing)
-          R_ResetAfterTeleport(player);
-
         // Adjust z position to be same height above ground as before.
         // Ground level at the exit is measured as the higher of the
         // two floor heights at the exit linedef.
@@ -594,6 +599,11 @@ int EV_SilentLineTeleport(line_t *line, int side, mobj_t *thing,
         // Adjust a player's view, in case there has been a height change
         if (player)
           {
+            // Save the current view z and angle
+            fixed_t old_viewz = player->viewz;
+            fixed_t old_prev_viewz = player->prev_viewz;
+            angle_t old_prev_viewangle = player->prev_viewangle;
+
             // Save the current deltaviewheight, used in stepping
             fixed_t deltaviewheight = player->deltaviewheight;
 
@@ -605,11 +615,22 @@ int EV_SilentLineTeleport(line_t *line, int side, mobj_t *thing,
 
             // Reset the delta to have the same dynamics as before
             player->deltaviewheight = deltaviewheight;
+
+            // Update the view z and angle
+            player->prev_viewz = player->viewz - (old_viewz - old_prev_viewz);
+            player->prev_viewangle = player->mo->angle - (oldangle - old_prev_viewangle);
+
+            // Update smooth turning angle
+            R_SmoothPlaying_Update(player, player->mo->angle - oldangle);
           }
 
-        // e6y
-        if (player && player->mo == thing)
-          R_ResetAfterTeleport(player);
+        // Update thing position interpolation
+        // This is applied to all things to make silent teleports smoother
+        x = oldx - oldprevx;
+        y = oldy - oldprevy;
+        thing->PrevX = thing->x - (FixedMul(x, c) - FixedMul(y, s));
+        thing->PrevY = thing->y - (FixedMul(y, c) + FixedMul(x, s));
+        thing->PrevZ = thing->z - (oldz - oldprevz);
 
         return 1;
       }
