@@ -400,7 +400,7 @@ static int ParseStandardProperty(Scanner &scanner, MapEntry *mape)
 			{
 				action.type = type;
 				action.special = special;
-				action.args[0] = tag;
+				action.args[0] = (short) tag;
 				mape->numbossactions++;
 				mape->bossactions = (struct BossAction *)Z_Realloc(mape->bossactions, sizeof(struct BossAction) * mape->numbossactions);
 				mape->bossactions[mape->numbossactions - 1] = action;
