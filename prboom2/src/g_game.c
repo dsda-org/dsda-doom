@@ -2740,6 +2740,10 @@ void G_Compatibility(void)
     dog_jumping = 0;
 
     monkeys = 0;
+
+    // Boom did not take the average of the transferred light, only MBF did
+    // This is fixed in MBF21
+    comp[comp_thingsectorlight] = 0;
   }
 }
 
