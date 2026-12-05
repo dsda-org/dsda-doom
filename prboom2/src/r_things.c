@@ -931,8 +931,7 @@ void R_AddSprites(subsector_t* subsec, int lightlevel)
   sector_t* sec=subsec->sector;
   mobj_t *thing;
 
-  if (compatibility_level <= boom_202_compatibility)
-    lightlevel = sec->lightlevel;
+  lightlevel = (comp[comp_thingsectorlight]) ? lightlevel : sec->lightlevel;
 
   // Handle all things in sector.
 
@@ -1310,12 +1309,30 @@ void R_DrawPlayerSprites(void)
 {
   int i;
   pspdef_t *psp;
+  int lightlevel;
+  sector_t tmpsec;
+  int floorlightlevel, ceilinglightlevel;
 
   if (walkcamera.type != 0)
     return;
 
+  if (comp[comp_thingsectorlight])
+  {
+    // get light level
+    // killough 9/18/98: compute lightlevel from floor and ceiling lightlevels
+    // (see r_bsp.c for similar calculations for non-player sprites)
+    R_FakeFlat(viewplayer->mo->subsector->sector, &tmpsec,
+               &floorlightlevel, &ceilinglightlevel, 0);
+
+    lightlevel = ((floorlightlevel + ceilinglightlevel) / 2);
+  }
+  else
+  {
+    lightlevel = viewplayer->mo->subsector->sector->lightlevel;
+  }
+
   // get light level
-  R_SetSpritelights(viewplayer->mo->subsector->sector->lightlevel);
+  R_SetSpritelights(lightlevel);
 
   // clip to screen bounds
   mfloorclip = screenheightarray;
