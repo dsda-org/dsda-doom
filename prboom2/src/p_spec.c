@@ -40,6 +40,7 @@
  *-----------------------------------------------------------------------------*/
 
 #include "doomstat.h"
+#include "i_main.h"
 #include "p_spec.h"
 #include "p_tick.h"
 #include "p_setup.h"
@@ -73,6 +74,7 @@
 #include "dsda/mapinfo.h"
 #include "dsda/messenger.h"
 #include "dsda/scroll.h"
+#include "dsda/skip.h"
 #include "dsda/thing_id.h"
 #include "dsda/utility.h"
 
@@ -3055,8 +3057,8 @@ dboolean P_MobjInZDoomSector(mobj_t *mobj)
 //  levelFragLimit, levelFragLimitCount
 //
 
-static int  dmTimerLimit;
-dboolean         levelFragLimit;      // Ty 03/18/98 Added -frags support
+static int      dmTimerLimit;
+dboolean        levelFragLimit;      // Ty 03/18/98 Added -frags support
 int             levelFragLimitCount; // Ty 03/18/98 Added -frags support
 
 void P_UpdateSpecials (void)
@@ -3065,13 +3067,17 @@ void P_UpdateSpecials (void)
   int         pic;
   int         i;
 
+  // Exit level if -tosec or -totic is reached
+  if (demoplayback && demo_totics && (totalleveltimes + leveltime) >= demo_totics)
+    I_SafeExit(0);
+
+  // Exit level if dm timer limit is reached
+  if (dmTimerLimit && leveltime >= dmTimerLimit)
+    G_ExitLevel(0);
+
   // hexen_note: possibly not needed?
   if (!hexen)
   {
-    // Exit level if dm timer limit is reached
-    if (dmTimerLimit > 0 && leveltime >= dmTimerLimit)
-      G_ExitLevel(0);
-
     // Check frag counters, if frag limit reached, exit level // Ty 03/18/98
     //  Seems like the total frags should be kept in a simple
     //  array somewhere, but until they are...
@@ -3623,7 +3629,7 @@ static void P_EvaluateDeathmatchParams(void)
 {
   dsda_arg_t *arg;
 
-  dmTimerLimit = -1;
+  dmTimerLimit = 0;
 
   arg = dsda_Arg(dsda_arg_timer);
   if (arg->found && deathmatch)

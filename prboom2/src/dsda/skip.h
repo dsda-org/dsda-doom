@@ -17,6 +17,8 @@
 
 #include "doomtype.h"
 
+extern int demo_totics;
+
 dboolean dsda_SkipMode(void);
 void dsda_EnterSkipMode(void);
 void dsda_ExitSkipMode(void);
@@ -31,4 +33,4 @@ void dsda_EvaluateSkipModeDoCompleted(void);
 void dsda_EvaluateSkipModeDoTeleportNewMap(void);
 void dsda_EvaluateSkipModeDoWorldDone(void);
 void dsda_EvaluateSkipModeCheckDemoStatus(void);
-void dsda_HandleSkip(void);
+void dsda_HandleSkipAndTo(void);
