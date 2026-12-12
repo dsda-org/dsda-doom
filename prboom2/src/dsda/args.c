@@ -263,6 +263,16 @@ static arg_config_t arg_config[dsda_arg_count] = {
     "skip to the given tic - negative tics seek from the end",
     arg_int, INT_MIN, INT_MAX,
   },
+  [dsda_arg_tosec] = {
+    "-tosec", NULL, NULL,
+    "ends the demo at the given time (mm:ss or ss) - negative times count from the end",
+    arg_string,
+  },
+  [dsda_arg_totic] = {
+    "-totic", NULL, NULL,
+    "ends the demo at the given tic - negative tics count from the end",
+    arg_int, INT_MIN, INT_MAX,
+  },
   [dsda_arg_track_pacifist] = {
     "-track_pacifist", NULL, NULL,
     "tracks pacifist category restrictions",

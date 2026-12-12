@@ -43,6 +43,7 @@ static dboolean skip_until_logictic;
 static dboolean demo_warp_reached;
 static int skip_until_map;
 static int skip_until_episode;
+int demo_totics;
 
 dboolean dsda_SkipMode(void) {
   return skip_mode;
@@ -200,12 +201,13 @@ void dsda_EvaluateSkipModeCheckDemoStatus(void) {
     dsda_ExitSkipMode();
 }
 
-void dsda_HandleSkip(void) {
+void dsda_HandleSkipAndTo(void) {
   extern int warpmap;
   extern int warpepisode;
 
   dsda_arg_t* arg;
 
+  // parse -skipsec
   arg = dsda_Arg(dsda_arg_skipsec);
   if (arg->found) {
     float min, sec;
@@ -216,6 +218,7 @@ void dsda_HandleSkip(void) {
       demo_skiptics = (int) (sec * TICRATE);
   }
 
+  // parse -skiptic
   arg = dsda_Arg(dsda_arg_skiptic);
   if (arg->found)
     demo_skiptics = arg->value.v_int;
@@ -226,4 +229,20 @@ void dsda_HandleSkip(void) {
 
     dsda_EnterSkipMode();
   }
+
+  // parse -tosec
+  arg = dsda_Arg(dsda_arg_tosec);
+  if (arg->found) {
+    float min, sec;
+
+    if (sscanf(arg->value.v_string, "%f:%f", &min, &sec) == 2)
+      demo_totics = (int) ((60 * min + sec) * TICRATE);
+    else if (sscanf(arg->value.v_string, "%f", &sec) == 1)
+      demo_totics = (int) (sec * TICRATE);
+  }
+
+  // parse -totic
+  arg = dsda_Arg(dsda_arg_totic);
+  if (arg->found)
+    demo_totics = arg->value.v_int;
 }

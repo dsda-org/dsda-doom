@@ -2230,7 +2230,7 @@ static void D_DoomMainSetup(void)
   HandleWarp();
 
   // Must be after HandleWarp
-  dsda_HandleSkip();
+  dsda_HandleSkipAndTo();
 
   //jff 9/3/98 use logical output routine
   lprintf(LO_DEBUG, "I_Init: Setting up machine state.\n");
