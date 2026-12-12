@@ -317,7 +317,7 @@ dboolean F_ShowCast(void)
 {
   return gamemap == 30 ||
          (gamemission == pack_nerve && allow_incompatibility && gamemap == 8) ||
-         dsda_FinaleShortcut();
+         finalestage == FINALE_STAGE_CAST || dsda_FinaleShortcut();
 }
 
 void F_Ticker(void)
