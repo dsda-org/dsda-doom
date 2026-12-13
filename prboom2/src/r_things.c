@@ -921,6 +921,19 @@ static void R_ProjectSprite (mobj_t* thing, int lightlevel)
   R_UpdateVisSpriteTranMap(vis, thing);
 }
 
+static int R_SpriteLightLevel(sector_t *sec)
+{
+  sector_t tempsec;
+  int floorlightlevel;
+  int ceilinglightlevel;
+
+  if (compatibility_level <= boom_202_compatibility)
+    return sec->lightlevel;
+
+  R_FakeFlat(sec, &tempsec, &floorlightlevel, &ceilinglightlevel, false);
+  return (floorlightlevel + ceilinglightlevel) / 2;
+}
+
 //
 // R_AddSprites
 // During BSP traversal, this adds sprites by sector.
@@ -1281,17 +1294,12 @@ static void R_DrawPSprite (pspdef_t *psp)
   else
   {
     int lightlevel;
-    sector_t tmpsec;
-    int floorlightlevel, ceilinglightlevel;
 
     if ((vis->colormap==fixedcolormap) || (vis->colormap==fullcolormap))
       lightlevel=255;
     else
     {
-//      lightlevel = (viewplayer->mo->subsector->sector->lightlevel) + (extralight << LIGHTSEGSHIFT);
-      R_FakeFlat( viewplayer->mo->subsector->sector, &tmpsec,
-                  &floorlightlevel, &ceilinglightlevel, false);
-      lightlevel = ((floorlightlevel+ceilinglightlevel) >> 1) + (extralight << LIGHTSEGSHIFT);
+      lightlevel = R_SpriteLightLevel(viewplayer->mo->subsector->sector) + (extralight << LIGHTSEGSHIFT);
 
       if (lightlevel < 0)
         lightlevel = 0;
@@ -1315,7 +1323,7 @@ void R_DrawPlayerSprites(void)
     return;
 
   // get light level
-  R_SetSpritelights(viewplayer->mo->subsector->sector->lightlevel);
+  R_SetSpritelights(R_SpriteLightLevel(viewplayer->mo->subsector->sector));
 
   // clip to screen bounds
   mfloorclip = screenheightarray;
