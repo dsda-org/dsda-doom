@@ -242,7 +242,7 @@ void dsda_DisplayNotification(const char* msg) {
 }
 
 void dsda_WatchReborn(int playernum) {
-  dsda_reborn = true;
+  dsda_reborn_timer += totalleveltimes + leveltime;
 }
 
 void dsda_WatchCard(card_t card) {
