@@ -27,7 +27,7 @@ typedef struct {
 static local_component_t* local;
 
 static void dsda_UpdateComponentText(char* str, size_t max_size) {
-  extern dboolean dsda_reborn;
+  extern int dsda_reborn_timer;
 
   int total_time;
   int length;
@@ -60,16 +60,14 @@ static void dsda_UpdateComponentText(char* str, size_t max_size) {
       (float) (leveltime % (60 * 35)) / 35
     );
 
-  if (dsda_reborn && (demorecording || demoplayback)) {
-    int demo_tic = dsda_DemoTic();
-
+  if (dsda_reborn_timer && (demorecording || demoplayback)) {
     snprintf(
       str + length,
       max_size - length,
       "%s%d:%02d ",
       dsda_TextColor(dsda_tc_exhud_demo_length),
-      demo_tic / 35 / 60,
-      (demo_tic % (60 * 35)) / 35
+      (dsda_reborn_timer + total_time) / 35 / 60,
+      ((dsda_reborn_timer + total_time) % (60 * 35)) / 35
     );
   }
 }
