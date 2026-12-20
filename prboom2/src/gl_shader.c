@@ -37,8 +37,6 @@
 #endif
 
 #include <assert.h>
-#include <SDL.h>
-#include <SDL_opengl.h>
 #include <math.h>
 #include <stdarg.h>
 #include "doomstat.h"

@@ -43,7 +43,6 @@
 
 #include "gl_opengl.h"
 
-#include <SDL.h>
 #include <math.h>
 
 #include "doomtype.h"
