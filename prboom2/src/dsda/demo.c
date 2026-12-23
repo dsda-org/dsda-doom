@@ -833,7 +833,7 @@ int dsda_DemoTicsCount(const byte* p, const byte* demobuffer, int demolength) {
   extern int demo_playerscount;
 
   if (dsda_demo_version)
-    return dsda_demo_header_data.demo_tics;
+    return dsda_demo_header_data.demo_tics / demo_playerscount;
 
   do {
     count++;

@@ -147,7 +147,7 @@ void dsda_EvaluateSkipModeBuildTiccmd(void) {
 
   at_target_tic = demo_skiptics >= 0 ?
           gametic - (skip_until_map == -1 ? 0 : levelstarttic) > demo_skiptics :
-          dsda_DemoTic() - demo_skiptics >= demo_tics_count;
+          dsda_DemoTic() - demo_skiptics * demo_playerscount >= demo_tics_count * demo_playerscount;
 
   if ((!skip_until_logictic && skip_until_map == -1 && demo_skiptics && at_target_tic) ||
       (demo_warp_reached && at_target_tic))
