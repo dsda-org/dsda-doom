@@ -451,15 +451,16 @@ static int GetMemoryValue(unsigned int offset, void *value, int size)
     {
       if (!strcasecmp(arg->value.v_string_array[0], "dos622"))
         dos_mem_dump = mem_dump_dos622;
-      if (!strcasecmp(arg->value.v_string_array[0], "dos71"))
+      else if (!strcasecmp(arg->value.v_string_array[0], "dos71"))
         dos_mem_dump = mem_dump_win98;
       else if (!strcasecmp(arg->value.v_string_array[0], "dosbox"))
         dos_mem_dump = mem_dump_dosbox;
       else
       {
-        while (i < DOS_MEM_DUMP_SIZE)
+        while (i < DOS_MEM_DUMP_SIZE && i < arg->count)
         {
-          M_StrToInt(arg->value.v_string_array[i], &val);
+          if (!M_StrToInt(arg->value.v_string_array[i], &val))
+            I_Error("-setmem: invalid argument \"%s\"", arg->value.v_string_array[i]);
           dos_mem_dump[i++] = (unsigned char)val;
         }
       }
