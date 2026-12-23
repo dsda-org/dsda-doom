@@ -1296,6 +1296,7 @@ static void StreamOut_planeWaggle_t(planeWaggle_t *str)
 void SV_Init(void)
 {
   FreeMapArchive();
+  memset(hub_mapstats, 0, sizeof(hub_mapstats)); // reset stats
 }
 
 static void AssertSegment(gameArchiveSegment_t segType)
@@ -2079,7 +2080,6 @@ void SV_MapTeleport(int map, int position)
         else
         {                       // Entering new cluster - clear map archive
             SV_Init();
-            memset(hub_mapstats, 0, sizeof(hub_mapstats)); // reset stats
         }
     }
 
