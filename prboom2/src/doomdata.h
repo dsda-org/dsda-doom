@@ -326,7 +326,7 @@ typedef struct {
   fixed_t gravity;
   fixed_t health;
   float alpha;
-} mapthing_t;
+} PACKEDATTR mapthing_t;
 
 typedef struct {
   short tid;
