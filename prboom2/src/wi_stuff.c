@@ -293,14 +293,12 @@ static wi_anim_t *anims[NUMEPISODES] =
 
 
 // States for single-player
-#define SP_KILLS    0
-#define SP_ITEMS    2
-#define SP_SECRET   4
-#define SP_FRAGS    6
-#define SP_TIME     8
-#define SP_PAR      ST_TIME
-
-#define SP_PAUSE    1
+#define SP_PAUSE_MASK    1 /* every odd state is a pause */
+#define SP_KILLS    2
+#define SP_ITEMS    4
+#define SP_SECRET   6
+#define SP_TIME     8 /* time, total time and par */
+#define SP_DONE    10
 
 // in seconds
 #define SHOWNEXTLOCDELAY  4
@@ -1774,7 +1772,7 @@ void WI_initStats(void)
 {
   state = StatCount;
   acceleratestage = 0;
-  sp_state = 1;
+  sp_state = SP_PAUSE_MASK;
 
   // CPhipps - allocate (awful code, I know, but saves changing it all) and initialise
   *(cnt_kills = Z_Malloc(sizeof(*cnt_kills))) =
@@ -1799,7 +1797,7 @@ void WI_updateStats(void)
 
   WI_updateAnimatedBack();
 
-  if (acceleratestage && sp_state != 10)
+  if (acceleratestage && sp_state != SP_DONE)
   {
     acceleratestage = 0;
     cnt_kills[0] = WI_killPercent(me);
@@ -1810,10 +1808,10 @@ void WI_updateStats(void)
     cnt_time = plrs[me].stime / TICRATE;
     cnt_par = wbs->partime / TICRATE;
     S_StartOptionalSound(g_sfx_inttot, sfx_barexp, false);
-    sp_state = 10;
+    sp_state = SP_DONE;
   }
 
-  if (sp_state == 2)
+  if (sp_state == SP_KILLS)
   {
     cnt_kills[0] += 2;
 
@@ -1827,7 +1825,7 @@ void WI_updateStats(void)
       sp_state++;
     }
   }
-  else if (sp_state == 4)
+  else if (sp_state == SP_ITEMS)
   {
     cnt_items[0] += 2;
 
@@ -1841,7 +1839,7 @@ void WI_updateStats(void)
       sp_state++;
     }
   }
-  else if (sp_state == 6)
+  else if (sp_state == SP_SECRET)
   {
     cnt_secret[0] += 2;
 
@@ -1855,7 +1853,7 @@ void WI_updateStats(void)
       sp_state++;
     }
   }
-  else if (sp_state == 8)
+  else if (sp_state == SP_TIME)
   {
     if (!(bcnt&3) && play_early_explosion) //e6y: do not play count sound after explosion sound
       S_StartOptionalSound(g_sfx_inttic, sfx_pistol, false);
@@ -1905,7 +1903,7 @@ void WI_updateStats(void)
       }
     }
   }
-  else if (sp_state == 10)
+  else if (sp_state == SP_DONE)
   {
     if (acceleratestage)
     {
@@ -1917,7 +1915,7 @@ void WI_updateStats(void)
         WI_initShowNextLoc();
     }
   }
-  else if (sp_state & 1)
+  else if (sp_state & SP_PAUSE_MASK)
   {
     play_early_explosion = true; //e6y
     if (!--cnt_pause)
