@@ -71,7 +71,7 @@ static const char* button_names[] = {
 };
 
 const char* dsda_GameControllerButtonName(int button) {
-  if (button >= sizeof(button_names) || !button_names[button])
+  if (button >= sizeof(button_names) / sizeof(button_names[0]) || !button_names[button])
     return "misc";
 
   return button_names[button];
