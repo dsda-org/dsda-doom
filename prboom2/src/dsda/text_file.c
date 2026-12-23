@@ -45,12 +45,12 @@ static char* dsda_TextFileName(void) {
   playdemo = Z_Strdup(playback_name);
   name_length = strlen(playdemo);
 
-  if (name_length > 4 && !stricmp(playdemo + name_length - 4, ".lmp")) {
+  if (name_length > 4 /* ".lmp" */ && !stricmp(playdemo + name_length - 4 /* ".lmp" */, ".lmp")) {
     name = Z_Strdup(playdemo);
-    name[name_length - 4] = '\0';
+    name[name_length - 4 /* ".lmp" */] = '\0';
   }
   else {
-    name = Z_Calloc(name_length + 4, 1);
+    name = Z_Calloc(name_length + 4 /* ".txt" */ + 1 /* '\0' */, 1);
     strcat(name, playdemo);
   }
 
