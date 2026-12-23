@@ -209,11 +209,15 @@ void dsda_HandleSkip(void) {
   arg = dsda_Arg(dsda_arg_skipsec);
   if (arg->found) {
     float min, sec;
+    dboolean negative = (arg->value.v_string[0] == '-');
 
-    if (sscanf(arg->value.v_string, "%f:%f", &min, &sec) == 2)
+    if (sscanf(arg->value.v_string + (negative ? 1 : 0), "%f:%f", &min, &sec) == 2)
       demo_skiptics = (int) ((60 * min + sec) * TICRATE);
-    else if (sscanf(arg->value.v_string, "%f", &sec) == 1)
+    else if (sscanf(arg->value.v_string + (negative ? 1 : 0), "%f", &sec) == 1)
       demo_skiptics = (int) (sec * TICRATE);
+
+    if (negative)
+      demo_skiptics = -demo_skiptics;
   }
 
   arg = dsda_Arg(dsda_arg_skiptic);
