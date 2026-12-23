@@ -41,28 +41,41 @@ static void dsda_ResetSFX(int from, int to) {
   }
 }
 
-static void dsda_PrepAllocation(void) {
-  static int first_allocation = true;
+static void dsda_RelinkSFX(sfxinfo_t* sfx, int count, const sfxinfo_t* old_sfx) {
+  int i;
+  for (i = 0; i < count; ++i)
+    if (sfx[i].link)
+      sfx[i].link = S_sfx + (sfx[i].link - old_sfx);
+}
 
-  if (first_allocation) {
-    sfxinfo_t* source = S_sfx;
+/// Creates new SFX table, copies all existing ones there and fixes links to point to the new table.
+static void dsda_ResizeSFX(int count) {
+  static dboolean allocated = false;
+  sfxinfo_t* old_sfx = S_sfx;
+  extern int raven;
 
-    first_allocation = false;
-    S_sfx = malloc(num_sfx * sizeof(*S_sfx));
-    memcpy(S_sfx, source, num_sfx * sizeof(*S_sfx));
-  }
+  S_sfx = malloc(count * sizeof(*S_sfx));
+  memcpy(S_sfx, old_sfx, num_sfx * sizeof(*S_sfx));
+  memset(S_sfx + num_sfx, 0, (count - num_sfx) * sizeof(*S_sfx));
+
+  // Links must point into the new table
+  dsda_RelinkSFX(S_sfx, num_sfx, old_sfx);
+  if (!raven)
+    dsda_RelinkSFX(doom_disambiguated_sfx, num_doom_disambiguated_sfx, old_sfx);
+
+  // The first table is static
+  if (allocated)
+    free(old_sfx);
+
+  allocated = true;
 }
 
 static void dsda_EnsureCapacity(int limit) {
   while (limit >= num_sfx) {
     int old_num_sfx = num_sfx;
 
-    dsda_PrepAllocation();
-
+    dsda_ResizeSFX(num_sfx * 2);
     num_sfx *= 2;
-
-    S_sfx = realloc(S_sfx, num_sfx * sizeof(*S_sfx));
-    memset(S_sfx + old_num_sfx, 0, (num_sfx - old_num_sfx) * sizeof(*S_sfx));
 
     if (sfx_state) {
       sfx_state = realloc(sfx_state, num_sfx * sizeof(*sfx_state));

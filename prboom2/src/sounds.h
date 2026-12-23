@@ -1053,6 +1053,8 @@ extern sfxinfo_t heretic_S_sfx[];
 extern musicinfo_t heretic_S_music[];
 
 extern sfxinfo_t doom_S_sfx[];
+extern sfxinfo_t doom_disambiguated_sfx[];
+extern const int num_doom_disambiguated_sfx; // size of `doom_disambiguated_sfx`
 extern musicinfo_t doom_S_music[];
 
 extern sfxinfo_t* S_sfx;
