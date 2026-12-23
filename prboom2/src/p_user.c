@@ -1030,7 +1030,7 @@ void P_PlayerThink (player_t* player)
               != &states[HERETIC_S_PHOENIXUP]))
       {
         P_SetPsprite(player, ps_weapon, HERETIC_S_PHOENIXREADY);
-        player->ammo[am_phoenixrod] -= USE_PHRD_AMMO_2;
+        player->ammo[am_phoenixrod] -= wpnlev2info[wp_phoenixrod].ammopershot;
         player->refire = 0;
       }
       else if ((player->readyweapon == wp_gauntlets)

@@ -452,7 +452,7 @@ static dboolean console_PlayerRemovePower(const char* command, const char* args)
               != &states[HERETIC_S_PHOENIXUP]))
       {
         P_SetPsprite(&target_player, ps_weapon, HERETIC_S_PHOENIXREADY);
-        target_player.ammo[am_phoenixrod] -= USE_PHRD_AMMO_2;
+        target_player.ammo[am_phoenixrod] -= wpnlev2info[wp_phoenixrod].ammopershot;
         target_player.refire = 0;
       }
       else if ((target_player.readyweapon == wp_gauntlets)
