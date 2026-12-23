@@ -791,3 +791,5 @@ sfxinfo_t doom_disambiguated_sfx[] = {
 
   DISAMBIGUATED_SFX(sfx_secret, "misc/secret"),
 };
+
+const int num_doom_disambiguated_sfx = sizeof(doom_disambiguated_sfx) / sizeof(doom_disambiguated_sfx[0]);
