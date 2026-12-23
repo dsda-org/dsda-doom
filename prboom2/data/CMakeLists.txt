@@ -306,8 +306,6 @@ set(SPRITES
     sprites/dogsl0.ppm
     sprites/dogsm0.ppm
     sprites/dogsn0.ppm
-    sprites/bon3a0.ppm
-    sprites/bon4a0.ppm
 )
 set(SPRITEP
     ${SPRITEP}
