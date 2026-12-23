@@ -3904,6 +3904,7 @@ dboolean P_UpdateChicken(mobj_t * actor, int tics)
         mo = P_SpawnMobj(x, y, z, HERETIC_MT_CHICKEN);
         mo->angle = oldChicken.angle;
         mo->flags = oldChicken.flags;
+        mo->intflags |= oldChicken.intflags & MIF_SPAWNED_BY_DSPARIL;
         mo->health = oldChicken.health;
         P_SetTarget(&mo->target, oldChicken.target);
         mo->special1.i = 5 * 35;  // Next try in 5 seconds
