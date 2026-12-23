@@ -147,8 +147,8 @@ void dsda_EvaluateSkipModeBuildTiccmd(void) {
   if (!dsda_SkipMode() || gametic <= 0) return;
 
   at_target_tic = demo_skiptics >= 0 ?
-          gametic - levelstarttic > demo_skiptics :
-          dsda_DemoTic() - demo_skiptics >= demo_tics_count;
+          gametic - (skip_until_map == -1 ? 0 : levelstarttic) > demo_skiptics :
+          dsda_DemoTic() - demo_skiptics * demo_playerscount >= demo_tics_count * demo_playerscount;
 
   if ((!skip_until_logictic && skip_until_map == -1 && demo_skiptics && at_target_tic) ||
       (demo_warp_reached && at_target_tic))
@@ -211,11 +211,15 @@ void dsda_HandleSkipAndTo(void) {
   arg = dsda_Arg(dsda_arg_skipsec);
   if (arg->found) {
     float min, sec;
+    dboolean negative = (arg->value.v_string[0] == '-');
 
-    if (sscanf(arg->value.v_string, "%f:%f", &min, &sec) == 2)
+    if (sscanf(arg->value.v_string + (negative ? 1 : 0), "%f:%f", &min, &sec) == 2)
       demo_skiptics = (int) ((60 * min + sec) * TICRATE);
-    else if (sscanf(arg->value.v_string, "%f", &sec) == 1)
+    else if (sscanf(arg->value.v_string + (negative ? 1 : 0), "%f", &sec) == 1)
       demo_skiptics = (int) (sec * TICRATE);
+
+    if (negative)
+      demo_skiptics = -demo_skiptics;
   }
 
   // parse -skiptic
