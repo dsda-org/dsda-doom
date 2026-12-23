@@ -1705,7 +1705,7 @@ void A_FireBlasterPL1(player_t * player, pspdef_t * psp)
 
     mo = player->mo;
     S_StartMobjSound(mo, heretic_sfx_gldhit);
-    player->ammo[am_blaster] -= USE_BLSR_AMMO_1;
+    player->ammo[am_blaster] -= wpnlev1info[wp_blaster].ammopershot;
     P_BulletSlope(mo);
     damage = HITDICE(4);
     angle = mo->angle;
@@ -1723,7 +1723,7 @@ void A_FireBlasterPL2(player_t * player, pspdef_t * psp)
     mobj_t *mo;
 
     player->ammo[am_blaster] -=
-        deathmatch ? USE_BLSR_AMMO_1 : USE_BLSR_AMMO_2;
+        deathmatch ? wpnlev1info[wp_blaster].ammopershot : wpnlev2info[wp_blaster].ammopershot;
     mo = P_SpawnPlayerMissile(player->mo, HERETIC_MT_BLASTERFX1);
     if (mo)
     {
@@ -1739,7 +1739,7 @@ void A_FireGoldWandPL1(player_t * player, pspdef_t * psp)
     int damage;
 
     mo = player->mo;
-    player->ammo[am_goldwand] -= USE_GWND_AMMO_1;
+    player->ammo[am_goldwand] -= wpnlev1info[wp_goldwand].ammopershot;
     P_BulletSlope(mo);
     damage = 7 + (P_Random(pr_heretic) & 7);
     angle = mo->angle;
@@ -1762,7 +1762,7 @@ void A_FireGoldWandPL2(player_t * player, pspdef_t * psp)
 
     mo = player->mo;
     player->ammo[am_goldwand] -=
-        deathmatch ? USE_GWND_AMMO_1 : USE_GWND_AMMO_2;
+        deathmatch ? wpnlev1info[wp_goldwand].ammopershot : wpnlev2info[wp_goldwand].ammopershot;
     PuffType = HERETIC_MT_GOLDWANDPUFF2;
     P_BulletSlope(mo);
     momz = FixedMul(mobjinfo[HERETIC_MT_GOLDWANDFX2].speed, bulletslope);
@@ -1784,11 +1784,11 @@ void A_FireMacePL1B(player_t * player, pspdef_t * psp)
     mobj_t *ball;
     angle_t angle;
 
-    if (player->ammo[am_mace] < USE_MACE_AMMO_1)
+    if (player->ammo[am_mace] < wpnlev1info[wp_mace].ammopershot)
     {
         return;
     }
-    player->ammo[am_mace] -= USE_MACE_AMMO_1;
+    player->ammo[am_mace] -= wpnlev1info[wp_mace].ammopershot;
     pmo = player->mo;
 
     // Vanilla bug here:
@@ -1824,11 +1824,11 @@ void A_FireMacePL1(player_t * player, pspdef_t * psp)
         A_FireMacePL1B(player, psp);
         return;
     }
-    if (player->ammo[am_mace] < USE_MACE_AMMO_1)
+    if (player->ammo[am_mace] < wpnlev1info[wp_mace].ammopershot)
     {
         return;
     }
-    player->ammo[am_mace] -= USE_MACE_AMMO_1;
+    player->ammo[am_mace] -= wpnlev1info[wp_mace].ammopershot;
     psp->sx = ((P_Random(pr_heretic) & 3) - 2) * FRACUNIT;
     psp->sy = WEAPONTOP + (P_Random(pr_heretic) & 3) * FRACUNIT;
     ball = P_SPMAngle(player->mo, HERETIC_MT_MACEFX1, player->mo->angle
@@ -1935,7 +1935,7 @@ void A_FireMacePL2(player_t * player, pspdef_t * psp)
 {
     mobj_t *mo;
 
-    player->ammo[am_mace] -= deathmatch ? USE_MACE_AMMO_1 : USE_MACE_AMMO_2;
+    player->ammo[am_mace] -= deathmatch ? wpnlev1info[wp_mace].ammopershot : wpnlev2info[wp_mace].ammopershot;
     mo = P_SpawnPlayerMissile(player->mo, HERETIC_MT_MACEFX4);
     if (mo)
     {
@@ -2038,7 +2038,7 @@ void A_FireCrossbowPL1(player_t * player, pspdef_t * psp)
     mobj_t *pmo;
 
     pmo = player->mo;
-    player->ammo[am_crossbow] -= USE_CBOW_AMMO_1;
+    player->ammo[am_crossbow] -= wpnlev1info[wp_crossbow].ammopershot;
     P_SpawnPlayerMissile(pmo, HERETIC_MT_CRBOWFX1);
     P_SPMAngle(pmo, HERETIC_MT_CRBOWFX3, pmo->angle - (ANG45 / 10));
     P_SPMAngle(pmo, HERETIC_MT_CRBOWFX3, pmo->angle + (ANG45 / 10));
@@ -2050,7 +2050,7 @@ void A_FireCrossbowPL2(player_t * player, pspdef_t * psp)
 
     pmo = player->mo;
     player->ammo[am_crossbow] -=
-        deathmatch ? USE_CBOW_AMMO_1 : USE_CBOW_AMMO_2;
+        deathmatch ? wpnlev1info[wp_crossbow].ammopershot : wpnlev2info[wp_crossbow].ammopershot;
     P_SpawnPlayerMissile(pmo, HERETIC_MT_CRBOWFX2);
     P_SPMAngle(pmo, HERETIC_MT_CRBOWFX2, pmo->angle - (ANG45 / 10));
     P_SPMAngle(pmo, HERETIC_MT_CRBOWFX2, pmo->angle + (ANG45 / 10));
@@ -2074,11 +2074,11 @@ void A_FireSkullRodPL1(player_t * player, pspdef_t * psp)
 {
     mobj_t *mo;
 
-    if (player->ammo[am_skullrod] < USE_SKRD_AMMO_1)
+    if (player->ammo[am_skullrod] < wpnlev1info[wp_skullrod].ammopershot)
     {
         return;
     }
-    player->ammo[am_skullrod] -= USE_SKRD_AMMO_1;
+    player->ammo[am_skullrod] -= wpnlev1info[wp_skullrod].ammopershot;
     mo = P_SpawnPlayerMissile(player->mo, HERETIC_MT_HORNRODFX1);
     // Randomize the first frame
     if (mo && P_Random(pr_heretic) > 128)
@@ -2090,7 +2090,7 @@ void A_FireSkullRodPL1(player_t * player, pspdef_t * psp)
 void A_FireSkullRodPL2(player_t * player, pspdef_t * psp)
 {
     player->ammo[am_skullrod] -=
-        deathmatch ? USE_SKRD_AMMO_1 : USE_SKRD_AMMO_2;
+        deathmatch ? wpnlev1info[wp_skullrod].ammopershot : wpnlev2info[wp_skullrod].ammopershot;
     P_SpawnPlayerMissile(player->mo, HERETIC_MT_HORNRODFX2);
     // Use MissileMobj instead of the return value from
     // P_SpawnPlayerMissile because we need to give info to the mobj
@@ -2231,7 +2231,7 @@ void A_FirePhoenixPL1(player_t * player, pspdef_t * psp)
 {
     angle_t angle;
 
-    player->ammo[am_phoenixrod] -= USE_PHRD_AMMO_1;
+    player->ammo[am_phoenixrod] -= wpnlev1info[wp_phoenixrod].ammopershot;
     P_SpawnPlayerMissile(player->mo, HERETIC_MT_PHOENIXFX1);
     angle = player->mo->angle + ANG180;
     angle >>= ANGLETOFINESHIFT;
@@ -2316,7 +2316,7 @@ void A_FirePhoenixPL2(player_t * player, pspdef_t * psp)
 
 void A_ShutdownPhoenixPL2(player_t * player, pspdef_t * psp)
 {
-    player->ammo[am_phoenixrod] -= USE_PHRD_AMMO_2;
+    player->ammo[am_phoenixrod] -= wpnlev2info[wp_phoenixrod].ammopershot;
 }
 
 void A_FlameEnd(mobj_t * actor)
