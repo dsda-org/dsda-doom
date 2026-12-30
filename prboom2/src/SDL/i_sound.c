@@ -42,16 +42,8 @@
 #include <unistd.h>
 #endif
 
-#include "SDL.h"
-#include "SDL_audio.h"
-#include "SDL_mutex.h"
-
-#include "SDL_endian.h"
-
-#include "SDL_version.h"
-#include "SDL_thread.h"
-#define USE_RWOPS
-#include "SDL_mixer.h"
+#include <SDL3/SDL.h>
+#include <SDL3_mixer/SDL_mixer.h>
 
 #include "z_zone.h"
 
@@ -76,15 +68,11 @@
 #include "dsda/ambient.h"
 #include "dsda/settings.h"
 
+static MIX_Mixer* mixer = NULL;
+static MIX_Track* track = NULL;
+static SDL_AudioStream *sample_converter = NULL;
+
 static dboolean registered_non_rw = false;
-
-// The number of internal mixing channels,
-//  the samples calculated for each mixing step,
-//  the size of the 16bit, 2 hardware channel (stereo)
-//  mixing buffer, and the samplerate of the raw data.
-
-// The actual output device.
-int audio_fd;
 
 typedef struct
 {
@@ -126,9 +114,9 @@ static int dumping_sound = 0;
 
 
 // lock for updating any params related to sfx
-SDL_mutex *sfxmutex;
+SDL_Mutex *sfxmutex;
 // lock for updating any params related to music
-SDL_mutex *musmutex;
+SDL_Mutex *musmutex;
 
 static int pitched_sounds;
 int snd_samplerate; // samples per second
@@ -160,37 +148,28 @@ static void stopchan(int i)
   }
 }
 
-// [FG] support multi-channel samples by converting them to mono first
-static Uint8 *ConvertAudioFormat(void **data, SDL_AudioSpec *sample, Uint32 *len)
+static Uint8 *ConvertAudioFormat(void **data, SDL_AudioSpec *spec, int *len)
 {
-  SDL_AudioCVT cvt;
+  SDL_AudioSpec dest_spec = { SDL_AUDIO_F32, 1, snd_samplerate };
+  int dest_len;
+  void *dest;
 
-  if (SDL_BuildAudioCVT(&cvt,
-                        sample->format, sample->channels, sample->freq,
-                        AUDIO_S16, 1, snd_samplerate) < 0)
+  SDL_SetAudioStreamFormat(sample_converter, spec, &dest_spec);
+  SDL_PutAudioStreamDataNoCopy(sample_converter, *data, *len, NULL, NULL);
+  SDL_FlushAudioStream(sample_converter);
+  dest_len = SDL_GetAudioStreamAvailable(sample_converter);
+  dest = Z_Malloc(dest_len);
+  if (SDL_GetAudioStreamData(sample_converter, dest, dest_len) == -1)
   {
-    lprintf(LO_WARN, "SDL_BuildAudioCVT: %s\n", SDL_GetError());
-    return NULL;
-  }
-
-  cvt.len = *len;
-  cvt.buf = Z_Malloc(cvt.len * cvt.len_mult);
-  memcpy(cvt.buf, *data, cvt.len);
-
-  if (SDL_ConvertAudio(&cvt) < 0)
-  {
-    Z_Free(cvt.buf);
-    lprintf(LO_WARN, "SDL_ConvertAudio: %s\n", SDL_GetError());
+    lprintf(LO_WARN, "SDL_GetAudioStreamData: %s\n", SDL_GetError());
+    Z_Free(dest);
     return NULL;
   }
 
   Z_Free(*data);
-
-  sample->channels = 1;
-  sample->format = AUDIO_S16;
-  sample->freq = snd_samplerate;
-  *data = cvt.buf;
-  *len = cvt.len_cvt;
+  *data = dest;
+  *spec = dest_spec;
+  *len = dest_len;
 
   return *data;
 }
@@ -242,8 +221,7 @@ static snd_data_t *GetSndData(int sfxid, const unsigned char *data, size_t len)
       return NULL;
     }
 
-    if (sample.channels != 1 || sample.freq != snd_samplerate
-        || SDL_AUDIO_ISFLOAT(sample.format))
+    if (sample.channels != 1 || sample.freq != snd_samplerate || !SDL_AUDIO_ISFLOAT(sample.format))
     {
       if (ConvertAudioFormat(&sampledata, &sample, &samplelen) == NULL)
       {
@@ -269,7 +247,7 @@ static snd_data_t *GetSndData(int sfxid, const unsigned char *data, size_t len)
 
 #define FADETIME 1000 // microseconds
 
-static void FadeInOutMono16(short *data, int len, int rate)
+static void FadeInOutMono32(float *data, int len, int rate)
 {
   const int fadelen = rate * FADETIME / 1000000;
   int i;
@@ -375,8 +353,8 @@ void I_CacheSounds(void)
 
         if (snd_data && !dsda_IsLoopingAmbientSFX(id))
         {
-          len = snd_data->samplelen / sizeof(short);
-          FadeInOutMono16((short *)snd_data->data, len, snd_data->samplerate);
+          len = snd_data->samplelen / sizeof(float);
+          FadeInOutMono32((float *)snd_data->data, len, snd_data->samplerate);
         }
       }
     }
@@ -629,7 +607,7 @@ int I_StartSound(int id, int channel, sfx_params_t *params)
       cinfo.data = snd_data->data;
       cinfo.enddata = &cinfo.data[snd_data->samplelen - 1];
       cinfo.samplerate = snd_data->samplerate;
-      cinfo.bits = 16;
+      cinfo.bits = 32;
     }
     else
     {
@@ -701,18 +679,18 @@ dboolean I_AnySoundStillPlaying(void)
 
 static void UpdateMusic (void *buff, unsigned nsamp);
 
-static void I_UpdateSound(void *unused, Uint8 *stream, int len)
+static void I_UpdateSound(void *unused, float *stream, int len)
 {
   // Mix current sound data.
   // Data, from raw sound, for right and left.
   // register unsigned char sample;
-  register int    dl;
-  register int    dr;
+  register float    dl;
+  register float    dr;
 
   // Pointers in audio stream, left, right, end.
-  signed short   *leftout;
-  signed short   *rightout;
-  signed short   *leftend;
+  float *leftout;
+  float *rightout;
+  float *leftend;
   // Step in stream, left and right, thus two.
   int       step;
 
@@ -738,8 +716,8 @@ static void I_UpdateSound(void *unused, Uint8 *stream, int len)
   SDL_LockMutex (sfxmutex);
   // Left and right channel
   //  are in audio stream, alternating.
-  leftout = (signed short *)stream;
-  rightout = ((signed short *)stream) + 1;
+  leftout = stream;
+  rightout = stream + 1;
   step = 2;
 
   // Determine end, for left channel only
@@ -767,26 +745,14 @@ static void I_UpdateSound(void *unused, Uint8 *stream, int len)
       // Check channel, if active.
       if (ci->data)
       {
-        int s;
+        float s;
         // Get the raw data from the channel.
         // no filtering
         //int s = channelinfo[chan].data[0] * 0x10000 - 0x800000;
-
-        // linear filtering
-        // the old SRC did linear interpolation back into 8 bit, and then expanded to 16 bit.
-        // this does interpolation and 8->16 at same time, allowing slightly higher quality
-        if (ci->bits == 16)
-        {
-          s = (short)(ci->data[0] | (ci->data[1] << 8)) * (255 - (ci->stepremainder >> 8))
-            + (short)(ci->data[2] | (ci->data[3] << 8)) * (ci->stepremainder >> 8);
-        }
+        if (ci->bits == 32)
+          s = *((const float*)ci->data);
         else
-        {
-          s = ((unsigned int)ci->data[0] * (0x10000 - ci->stepremainder))
-            + ((unsigned int)ci->data[1] * (ci->stepremainder))
-            - 0x800000; // convert to signed
-        }
-
+          s = (ci->data[0] - CHAR_MAX) / (float)CHAR_MAX;
 
         // Add left and right part
         //  for this channel (sound)
@@ -795,8 +761,8 @@ static void I_UpdateSound(void *unused, Uint8 *stream, int len)
 
         // full loudness (vol=127) is actually 127/191
 
-        dl += ci->leftvol * s / 49152;  // >> 15;
-        dr += ci->rightvol * s / 49152; // >> 15;
+        dl += (ci->leftvol / 191.f) * s;
+        dr += (ci->rightvol / 191.f) * s;
 
         // Increment index ???
         ci->stepremainder += ci->step;
@@ -827,26 +793,30 @@ static void I_UpdateSound(void *unused, Uint8 *stream, int len)
     // else if (dl < -128) *leftout = -128;
     // else *leftout = dl;
 
-    if (dl > SHRT_MAX)
-      *leftout = SHRT_MAX;
-    else if (dl < SHRT_MIN)
-      *leftout = SHRT_MIN;
+    if (dl > 1.0f)
+      *leftout = 1.0f;
+    else if (dl < -1.0f)
+      *leftout = -1.0f;
     else
-      *leftout = (signed short)dl;
+      *leftout = dl;
 
     // Same for right hardware channel.
-    if (dr > SHRT_MAX)
-      *rightout = SHRT_MAX;
-    else if (dr < SHRT_MIN)
-      *rightout = SHRT_MIN;
+    if (dr > 1.0f)
+      *rightout = 1.0f;
+    else if (dr < -1.0f)
+      *rightout = -1.0f;
     else
-      *rightout = (signed short)dr;
+      *rightout = dr;
 
     // Increment current pointers in stream
     leftout += step;
     rightout += step;
   }
   SDL_UnlockMutex (sfxmutex);
+}
+
+static void postmix_callback(void *unused, MIX_Mixer *mixer, const SDL_AudioSpec *spec, float *pcm, int pcm_count) {
+  I_UpdateSound(unused, pcm, pcm_count * 2);
 }
 
 static dboolean sound_was_initialized;
@@ -889,25 +859,44 @@ static void I_RememberAudioDevice(const char *snd_device)
   snprintf(current_audio_device, sizeof(current_audio_device), "%s", snd_device ? snd_device : "");
 }
 
+static SDL_AudioDeviceID GetAudioDeviceIDByName(const char* device_name)
+{
+  int count = 0;
+  SDL_AudioDeviceID result = SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK;
+  SDL_AudioDeviceID *ids = SDL_GetAudioPlaybackDevices(&count);
+
+  if (!ids)
+    return result;
+
+  for (int i = 0; i < count; i++) {
+    const char* name = SDL_GetAudioDeviceName(ids[i]);
+    if (SDL_strcasecmp(name, device_name) == 0)
+    {
+      result = ids[i];
+      break;
+    }
+  }
+  SDL_free(ids);
+  return result;
+}
+
 static dboolean I_OpenAudioDevice(int audio_rate, int audio_channels, int audio_buffers, const char *snd_device)
 {
-  if (Mix_OpenAudioDevice(audio_rate, MIX_DEFAULT_FORMAT, audio_channels, audio_buffers, snd_device, SDL_AUDIO_ALLOW_FREQUENCY_CHANGE) < 0)
+  const SDL_AudioSpec spec = { SDL_AUDIO_F32, audio_channels, audio_rate};
+  SDL_AudioDeviceID id = SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK;
+  if (snd_device)
   {
-    lprintf(LO_WARN, "couldn't open audio device \"%s\" (%s)\n", snd_device ? snd_device : "default", SDL_GetError());
-    if (snd_device)
+    id = GetAudioDeviceIDByName(snd_device);
+    if (id == SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK)
     {
-      lprintf(LO_WARN, "falling back to default audio device\n");
-      if (Mix_OpenAudioDevice(audio_rate, MIX_DEFAULT_FORMAT, audio_channels, audio_buffers, NULL, SDL_AUDIO_ALLOW_FREQUENCY_CHANGE) < 0)
-      {
-        lprintf(LO_WARN, "couldn't open audio with desired format (%s)\n", SDL_GetError());
-        return false;
-      }
+      lprintf(LO_WARN, "Could not find audio playback device \"%s\", falling back to default", snd_device);
     }
-    else
-    {
-      lprintf(LO_WARN, "couldn't open audio with desired format (%s)\n", SDL_GetError());
-      return false;
-    }
+  }
+  mixer = MIX_CreateMixerDevice(id, &spec);
+  if (mixer == NULL)
+  {
+    lprintf(LO_WARN, "Could not create audio mixer (%s)\n", SDL_GetError());
+    return false;
   }
 
   return true;
@@ -933,9 +922,9 @@ void I_ChangeAudioDevice(void)
     stopchan(i);
   SDL_UnlockMutex(sfxmutex);
 
-  Mix_HaltMusic();
-  Mix_CloseAudio();
-  SDL_CloseAudio();
+  MIX_StopTrack(track, 0);
+  MIX_DestroyMixer(mixer);
+  mixer = NULL;
 
   if (!I_OpenAudioDevice(snd_samplerate, 2, getSliceSize(), snd_device))
   {
@@ -944,11 +933,13 @@ void I_ChangeAudioDevice(void)
     return;
   }
 
-  Mix_QuerySpec(&snd_samplerate, NULL, NULL);
+  {
+    SDL_AudioSpec spec;
+    MIX_GetMixerFormat(mixer, &spec);
+    snd_samplerate = spec.freq;
+  }
 
-  Mix_SetPostMix(I_UpdateSound, NULL);
-
-  SDL_PauseAudio(0);
+  MIX_SetPostMixCallback(mixer, postmix_callback, NULL);
 
   I_RememberAudioDevice(snd_device);
 
@@ -961,8 +952,9 @@ void I_ShutdownSound(void)
 {
   if (sound_was_initialized)
   {
-    Mix_CloseAudio();
-    SDL_CloseAudio();
+    MIX_DestroyMixer(mixer);
+    mixer = NULL;
+    MIX_Quit();
 
     sound_was_initialized = false;
 
@@ -972,6 +964,7 @@ void I_ShutdownSound(void)
       sfxmutex = NULL;
     }
   }
+  SDL_DestroyAudioStream(sample_converter);
 }
 
 void I_InitSound(void)
@@ -986,11 +979,20 @@ void I_InitSound(void)
   if (sound_was_initialized || (nomusicparm && nosfxparm))
     return;
 
-  if (SDL_InitSubSystem(SDL_INIT_AUDIO))
+  if (!SDL_InitSubSystem(SDL_INIT_AUDIO))
   {
     lprintf(LO_WARN, "Couldn't initialize SDL audio (%s))\n", SDL_GetError());
     nosfxparm = true;
     nomusicparm = true;
+    return;
+  }
+
+  sample_converter = SDL_CreateAudioStream(NULL, NULL);
+
+  if (!MIX_Init())
+  {
+    lprintf(LO_WARN, "Couldn't initialize SDL_mixer (%s))\n", SDL_GetError());
+    SDL_QuitSubSystem(SDL_INIT_AUDIO);
     return;
   }
 
@@ -1003,18 +1005,20 @@ void I_InitSound(void)
 
   {
     // the device list is built once at startup, so anything plugged in afterward will need a restart
-    int i, count = SDL_GetNumAudioDevices(0);
+    int i, count;
     int list_size = 0;
+    SDL_AudioDeviceID *devices = SDL_GetAudioPlaybackDevices(&count);
 
     audio_devices_list[list_size++] = AUDIO_DEVICE_DEFAULT;
 
     for (i = 0; i < count && list_size < MAX_AUDIO_DEVICES; ++i)
     {
-      const char *name = SDL_GetAudioDeviceName(i, 0);
+      const char *name = SDL_GetAudioDeviceName(devices[i]);
       if (name)
         audio_devices_list[list_size++] = Z_Strdup(name);
     }
     audio_devices_list[list_size] = NULL;
+    SDL_free(devices);
   }
 
   snd_device = I_ResolveAudioDevice();
@@ -1030,13 +1034,17 @@ void I_InitSound(void)
   }
 
   // [FG] feed actual sample frequency back into config variable
-  Mix_QuerySpec(&snd_samplerate, NULL, NULL);
+  {
+    SDL_AudioSpec spec;
+    MIX_GetMixerFormat(mixer, &spec);
+    snd_samplerate = spec.freq;
+  }
 
   sound_was_initialized = true;
 
   I_RememberAudioDevice(snd_device);
 
-  Mix_SetPostMix(I_UpdateSound, NULL);
+  MIX_SetPostMixCallback(mixer, postmix_callback, NULL);
 
   lprintf(LO_DEBUG, " configured audio device with %d samples/slice\n", audio_buffers);
 
@@ -1048,7 +1056,6 @@ void I_InitSound(void)
     I_InitMusic();
 
   lprintf(LO_DEBUG, "I_InitSound: sound module ready\n");
-  SDL_PauseAudio(0);
 }
 
 
@@ -1061,7 +1068,7 @@ void I_SetSoundCap (void)
   dumping_sound = 1;
 }
 
-// grabs len samples of audio (16 bit interleaved)
+// grabs len samples of audio (32 bit interleaved)
 unsigned char *I_GrabSound (int len)
 {
   static unsigned char *buffer = NULL;
@@ -1074,60 +1081,16 @@ unsigned char *I_GrabSound (int len)
   size = len * 4;
   if (!buffer || size > buffer_size)
   {
-    buffer_size = size * 4;
+    buffer_size = size * 4 * 2;
     buffer = (unsigned char *)Z_Realloc (buffer, buffer_size);
   }
 
   if (buffer)
   {
     memset (buffer, 0, size);
-    I_UpdateSound ((void *) 0xdeadbeef, buffer, size);
+    I_UpdateSound ((void *) 0xdeadbeef, (float*)buffer, size);
   }
   return buffer;
-}
-
-
-
-
-// NSM helper routine for some of the streaming audio
-void I_ResampleStream (void *dest, unsigned nsamp, void (*proc) (void *dest, unsigned nsamp), unsigned sratein, unsigned srateout)
-{ // assumes 16 bit signed interleaved stereo
-
-  unsigned i;
-  int j = 0;
-
-  short *sout = (short*)dest;
-
-  static short *sin = NULL;
-  static unsigned sinsamp = 0;
-
-  static unsigned remainder = 0;
-  unsigned step = (sratein << 16) / (unsigned) srateout;
-
-  unsigned nreq = (step * nsamp + remainder) >> 16;
-
-  if (nreq > sinsamp)
-  {
-    sin = (short*)Z_Realloc (sin, (nreq + 1) * 4);
-    if (!sinsamp) // avoid pop when first starting stream
-      sin[0] = sin[1] = 0;
-    sinsamp = nreq;
-  }
-
-  proc (sin + 2, nreq);
-
-  for (i = 0; i < nsamp; i++)
-  {
-    *sout++ = ((unsigned) sin[j + 0] * (0x10000 - remainder) +
-               (unsigned) sin[j + 2] * remainder) >> 16;
-    *sout++ = ((unsigned) sin[j + 1] * (0x10000 - remainder) +
-               (unsigned) sin[j + 3] * remainder) >> 16;
-    remainder += step;
-    j += remainder >> 16 << 1;
-    remainder &= 0xffff;
-  }
-  sin[0] = sin[nreq * 2];
-  sin[1] = sin[nreq * 2 + 1];
 }
 
 //
@@ -1153,11 +1116,7 @@ static void PlaySong(int handle, int looping);
 #include "MUSIC/vorbisplayer.h"
 #include "MUSIC/portmidiplayer.h"
 
-static Mix_Music *music[2] = { NULL, NULL };
-
-// Some tracks are directly streamed from the RWops;
-// we need to free them in the end
-static SDL_RWops *rwops_stream = NULL;
+static MIX_Audio *music[2] = { NULL, NULL };
 
 // note that the "handle" passed around by s_sound is ignored
 // however, a handle is maintained for the individual music players
@@ -1249,7 +1208,7 @@ void I_ResetMusicVolume(void)
   else
     music_volume = snd_MusicVolume;
 
-  Mix_VolumeMusic(music_volume * 8);
+  MIX_SetTrackGain(track, music_volume * 8);
 
   if (music_handle)
   {
@@ -1268,8 +1227,9 @@ void I_PlaySong(int handle, int looping)
   }
 
   if ( music[handle] ) {
-    //Mix_FadeInMusic(music[handle], looping ? -1 : 0, 500);
-    Mix_PlayMusic(music[handle], looping ? -1 : 0);
+    MIX_SetTrackAudio(track, music[handle]);
+    MIX_SetTrackLoops(track, looping ? -1 : 0);
+    MIX_PlayTrack(track, 0);
 
     // haleyjd 10/28/05: make sure volume settings remain consistent
     I_ResetMusicVolume();
@@ -1290,14 +1250,7 @@ void I_PauseSong (int handle)
         I_StopSong(handle);
       break;
     case 1:
-      switch (Mix_GetMusicType(NULL))
-      {
-        case MUS_NONE:
-          break;
-        default:
-          Mix_PauseMusic();
-          break;
-      }
+      MIX_PauseTrack(track);
       break;
   }
   // Default - let music continue
@@ -1316,14 +1269,7 @@ void I_ResumeSong (int handle)
         I_PlaySong(handle,1);
       break;
     case 1:
-      switch (Mix_GetMusicType(NULL))
-      {
-        case MUS_NONE:
-          break;
-        default:
-          Mix_ResumeMusic();
-          break;
-      }
+      MIX_ResumeTrack(track);
       break;
   }
   /* Otherwise, music wasn't stopped */
@@ -1338,7 +1284,7 @@ void I_StopSong(int handle)
   }
 
   // halt music playback
-  Mix_HaltMusic();
+  MIX_StopTrack(track, 0);
 }
 
 void I_UnRegisterSong(int handle)
@@ -1350,20 +1296,14 @@ void I_UnRegisterSong(int handle)
   }
 
   if ( music[handle] ) {
-    Mix_FreeMusic(music[handle]);
+    MIX_DestroyAudio(music[handle]);
     music[handle] = NULL;
-
-    // Free RWops
-    if (rwops_stream != NULL)
-    {
-      //SDL_FreeRW(rwops_stream);
-      rwops_stream = NULL;
-    }
   }
 }
 
 int I_RegisterSong(const void *data, size_t len)
 {
+  SDL_IOStream *io = NULL;
   registered_non_rw = false;
 
   if (RegisterSong(data, len))
@@ -1376,23 +1316,16 @@ int I_RegisterSong(const void *data, size_t len)
 
   music[0] = NULL;
 
-  rwops_stream = SDL_RWFromConstMem(data, len);
-  if (rwops_stream)
+  io = SDL_IOFromConstMem(data, len);
+  if (io)
   {
-    music[0] = Mix_LoadMUS_RW(rwops_stream, SDL_FALSE);
+    music[0] = MIX_LoadAudio_IO(mixer, io, true, true);
   }
 
   // Failed to load
   if (!music[0])
   {
-    // Conversion failed, free everything
-    if (rwops_stream != NULL)
-    {
-      //SDL_FreeRW(rwops_stream);
-      rwops_stream = NULL;
-    }
-
-    lprintf(LO_ERROR, "Error loading song: %s\n", Mix_GetError());
+    lprintf(LO_ERROR, "Error loading song: %s\n", SDL_GetError());
   }
 
   return (0);

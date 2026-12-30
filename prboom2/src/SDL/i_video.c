@@ -32,8 +32,6 @@
  *-----------------------------------------------------------------------------
  */
 
-#include <SDL_render.h>
-#include <SDL_video.h>
 #ifdef HAVE_CONFIG_H
 #include "config.h"
 #endif
@@ -51,11 +49,7 @@
 #include <unistd.h>
 #endif
 
-#include "SDL.h"
-//e6y
-#ifdef _WIN32
-#include <SDL_syswm.h>
-#endif
+#include <SDL3/SDL.h>
 
 #include "doomstat.h"
 #include "doomdef.h"
@@ -119,12 +113,11 @@ extern void M_QuitDOOM(int choice);
 int desired_fullscreen;
 int exclusive_fullscreen;
 SDL_Surface *screen;
-static SDL_Surface *buffer;
 SDL_Window *sdl_window;
 SDL_Renderer *sdl_renderer;
 SDL_Texture *sdl_texture;
 static SDL_GLContext sdl_glcontext;
-unsigned int windowid = 0;
+SDL_WindowID windowid = 0;
 SDL_Rect src_rect = { 0, 0, 0, 0 };       // Drawn pixels, independent of window size
 SDL_Rect window_rect = { 0, 0, 0, 0 };    // Physical window
 SDL_Rect renderer_rect = { 0, 0, 0, 0 };  // The window, but with HiDPI accounted
@@ -179,7 +172,7 @@ int mouse_hide_timer = 0;
 }
 
 // Map keys like vanilla doom
-static int VanillaTranslateKey(SDL_Keysym* key)
+static int VanillaTranslateKey(const SDL_KeyboardEvent* key)
 {
   static const int scancode_map[] = SCANCODE_TO_KEYS_ARRAY;
   int rc = 0, sc = key->scancode;
@@ -208,7 +201,7 @@ static int VanillaTranslateKey(SDL_Keysym* key)
 
     // Default to the symbolic key (outside of vanilla keys)
     default:
-      return key->sym;
+      return key->key;
   }
 }
 
@@ -216,14 +209,14 @@ static int VanillaTranslateKey(SDL_Keysym* key)
 //  Translates the key currently in key
 //
 
-static int I_TranslateKey(SDL_Keysym* key)
+static int I_TranslateKey(const SDL_KeyboardEvent* key)
 {
   int rc = 0;
 
   if (dsda_IntConfig(dsda_config_vanilla_keymap))
     return VanillaTranslateKey(key);
 
-  switch (key->sym) {
+  switch (key->key) {
   case SDLK_LEFT: rc = KEYD_LEFTARROW;  break;
   case SDLK_RIGHT:  rc = KEYD_RIGHTARROW; break;
   case SDLK_DOWN: rc = KEYD_DOWNARROW;  break;
@@ -278,7 +271,7 @@ static int I_TranslateKey(SDL_Keysym* key)
   case SDLK_CAPSLOCK: rc = KEYD_CAPSLOCK; break;
   case SDLK_PRINTSCREEN: rc = KEYD_PRINTSC; break;
   case SDLK_SCROLLLOCK: rc = KEYD_SCROLLLOCK; break;
-  default:    rc = key->sym;    break;
+  default:    rc = key->key;    break;
   }
 
   return rc;
@@ -298,14 +291,14 @@ dboolean I_WindowFocused(void)
 int I_SDLtoDoomMouseState(Uint32 buttonstate)
 {
   return 0
-      | (buttonstate & SDL_BUTTON(1) ? 1 : 0)
-      | (buttonstate & SDL_BUTTON(3) ? 2 : 0)
-      | (buttonstate & SDL_BUTTON(2) ? 4 : 0)
-      | (buttonstate & SDL_BUTTON(6) ? 8 : 0)
-      | (buttonstate & SDL_BUTTON(7) ? 16 : 0)
-      | (buttonstate & SDL_BUTTON(4) ? 32 : 0)
-      | (buttonstate & SDL_BUTTON(5) ? 64 : 0)
-      | (buttonstate & SDL_BUTTON(8) ? 128 : 0)
+      | (buttonstate & SDL_BUTTON_MASK(1) ? 1 : 0)
+      | (buttonstate & SDL_BUTTON_MASK(3) ? 2 : 0)
+      | (buttonstate & SDL_BUTTON_MASK(2) ? 4 : 0)
+      | (buttonstate & SDL_BUTTON_MASK(6) ? 8 : 0)
+      | (buttonstate & SDL_BUTTON_MASK(7) ? 16 : 0)
+      | (buttonstate & SDL_BUTTON_MASK(4) ? 32 : 0)
+      | (buttonstate & SDL_BUTTON_MASK(5) ? 64 : 0)
+      | (buttonstate & SDL_BUTTON_MASK(8) ? 128 : 0)
       ;
 }
 
@@ -319,34 +312,34 @@ static void I_GetEvent(void)
   while (SDL_PollEvent(Event))
   {
     switch (Event->type) {
-      case SDL_KEYDOWN:
-#ifdef __APPLE__
-        if (Event->key.keysym.mod & KMOD_GUI)
+      case SDL_EVENT_KEY_DOWN:
+#ifdef SDL_PLATFORM_APPLE
+        if (Event->key.mod & SDL_KMOD_GUI)
         {
           // Switch windowed<->fullscreen if pressed <Command-F>
-          if (Event->key.keysym.sym == SDLK_f)
+          if (Event->key.key == SDLK_F)
           {
             V_ToggleFullscreen();
             break;
           }
         }
 #else
-        if (Event->key.keysym.mod & KMOD_LALT)
+        if (Event->key.mod & SDL_KMOD_LALT)
         {
           // Prevent executing action on Alt-Tab
-          if (Event->key.keysym.sym == SDLK_TAB)
+          if (Event->key.key == SDLK_TAB)
           {
             break;
           }
           // Switch windowed<->fullscreen if pressed Alt-Enter
-          else if (Event->key.keysym.sym == SDLK_RETURN ||
-                   Event->key.keysym.sym == SDLK_KP_ENTER)
+          else if (Event->key.key == SDLK_RETURN ||
+                   Event->key.key == SDLK_KP_ENTER)
           {
             V_ToggleFullscreen();
             break;
           }
           // Immediately exit on Alt+F4 ("Boss Key")
-          else if (Event->key.keysym.sym == SDLK_F4)
+          else if (Event->key.key == SDLK_F4)
           {
             I_SafeExit(0);
             break;
@@ -354,20 +347,20 @@ static void I_GetEvent(void)
         }
 #endif
         event.type = ev_keydown;
-        event.data1.i = I_TranslateKey(&Event->key.keysym);
+        event.data1.i = I_TranslateKey(&Event->key);
         D_PostEvent(&event);
         break;
 
-      case SDL_KEYUP:
+      case SDL_EVENT_KEY_UP:
         {
           event.type = ev_keyup;
-          event.data1.i = I_TranslateKey(&Event->key.keysym);
+          event.data1.i = I_TranslateKey(&Event->key);
           D_PostEvent(&event);
         }
         break;
 
-      case SDL_MOUSEBUTTONDOWN:
-      case SDL_MOUSEBUTTONUP:
+      case SDL_EVENT_MOUSE_BUTTON_DOWN:
+      case SDL_EVENT_MOUSE_BUTTON_UP:
         if (mouse_enabled && window_focused)
         {
           event.type = ev_mouse;
@@ -376,7 +369,7 @@ static void I_GetEvent(void)
         }
         break;
 
-      case SDL_MOUSEWHEEL:
+      case SDL_EVENT_MOUSE_WHEEL:
         if (mouse_enabled && window_focused)
         {
           int mouseb;
@@ -405,42 +398,42 @@ static void I_GetEvent(void)
         }
         break;
 
-      case SDL_CONTROLLERBUTTONDOWN:
-      case SDL_CONTROLLERBUTTONUP:
+      case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+      case SDL_EVENT_GAMEPAD_BUTTON_UP:
         if (dsda_AllowGameController())
           dsda_PollGameControllerButtons();
         break;
 
-      case SDL_TEXTINPUT:
+      case SDL_EVENT_TEXT_INPUT:
         event.type = ev_text;
         event.text = Event->text.text;
         D_PostEvent(&event);
         break;
 
-      case SDL_WINDOWEVENT:
+      case SDL_EVENT_WINDOW_FOCUS_GAINED:
+      case SDL_EVENT_WINDOW_FOCUS_LOST:
+      case SDL_EVENT_WINDOW_MAXIMIZED:
+      case SDL_EVENT_WINDOW_MINIMIZED:
+      case SDL_EVENT_WINDOW_RESTORED:
         if (Event->window.windowID == windowid)
         {
-          switch (Event->window.event)
-          {
-          case SDL_WINDOWEVENT_FOCUS_GAINED:
-          case SDL_WINDOWEVENT_FOCUS_LOST:
-          case SDL_WINDOWEVENT_MINIMIZED:
-          case SDL_WINDOWEVENT_MAXIMIZED:
-          case SDL_WINDOWEVENT_RESTORED:
-            UpdateFocus();
-            break;
-          case SDL_WINDOWEVENT_MOVED:
-            // update mouse cursor position
-            I_SetWindowRect();
-            break;
-          case SDL_WINDOWEVENT_SIZE_CHANGED:
-            ApplyWindowResize(Event);
-            break;
-          }
+          UpdateFocus();
+        }
+        break;
+      case SDL_EVENT_WINDOW_MOVED:
+        if (Event->window.windowID == windowid)
+        {
+          I_SetWindowRect();
+        }
+        break;
+      case SDL_EVENT_WINDOW_RESIZED:
+        if (Event->window.windowID == windowid)
+        {
+          ApplyWindowResize(Event);
         }
         break;
 
-      case SDL_QUIT:
+      case SDL_EVENT_QUIT:
         S_StartOptionalSound(g_sfx_mnucls, g_sfx_swtchn, true);
         M_QuitDOOM(0);
 
@@ -477,7 +470,7 @@ void I_StartFrame (void)
 
 static void I_FlushMousePosition(void)
 {
-  int x, y;
+  float x, y;
 
   SDL_GetRelativeMouseState(&x, &y);
 }
@@ -553,6 +546,7 @@ static void I_UploadNewPalette(int pal, int force)
       playpal_data->colours[i].r = gtable[palette[0]];
       playpal_data->colours[i].g = gtable[palette[1]];
       playpal_data->colours[i].b = gtable[palette[2]];
+      playpal_data->colours[i].a = 0xFFu;
       palette += 3;
     }
 
@@ -565,7 +559,7 @@ static void I_UploadNewPalette(int pal, int force)
       pal, num_pals);
 #endif
 
-  SDL_SetPaletteColors(screen->format->palette, playpal_data->colours + 256 * pal, 0, 256);
+  SDL_SetPaletteColors(SDL_GetSurfacePalette(screen), playpal_data->colours + 256 * pal, 0, 256);
 }
 
 //////////////////////////////////////////////////////////////////////////////
@@ -573,7 +567,7 @@ static void I_UploadNewPalette(int pal, int force)
 
 void I_ShutdownGraphics(void)
 {
-  SDL_FreeCursor(cursors[1]);
+  SDL_DestroyCursor(cursors[1]);
   DeactivateMouse();
 }
 
@@ -624,7 +618,7 @@ void I_FinishUpdate (void)
       byte *src;
       byte *dest;
 
-      if (SDL_LockSurface(screen) < 0) {
+      if (!SDL_LockSurface(screen)) {
         lprintf(LO_INFO,"I_FinishUpdate: %s\n", SDL_GetError());
         return;
       }
@@ -649,17 +643,21 @@ void I_FinishUpdate (void)
     newpal = NO_PALETTE_CHANGE;
   }
 
-  // Blit from the paletted 8-bit screen buffer to the intermediate
-  // 32-bit RGBA buffer that we can load into the texture.
-  SDL_LowerBlit(screen, &src_rect, buffer, &src_rect);
-
-  // Update the intermediate texture with the contents of the RGBA buffer.
-  SDL_UpdateTexture(sdl_texture, &src_rect, buffer->pixels, buffer->pitch);
+  {
+    SDL_Surface *buffer = NULL;
+    SDL_LockTextureToSurface(sdl_texture, &src_rect, &buffer);
+    SDL_BlitSurfaceUnchecked(screen, &src_rect, buffer, &src_rect);
+    SDL_UnlockTexture(sdl_texture);
+  }
 
   // Make sure the pillarboxes are kept clear each frame.
   SDL_RenderClear(sdl_renderer);
 
-  SDL_RenderCopy(sdl_renderer, sdl_texture, &src_rect, NULL);
+  {
+    SDL_FRect tex_src;
+    SDL_RectToFRect(&src_rect, &tex_src);
+    SDL_RenderTexture(sdl_renderer, sdl_texture, &tex_src, NULL);
+  }
 
   I_HandleCapture();
 
@@ -683,9 +681,8 @@ void I_SetPalette (int pal)
 
 static void I_ShutdownSDL(void)
 {
-  if (sdl_glcontext) SDL_GL_DeleteContext(sdl_glcontext);
-  if (screen) SDL_FreeSurface(screen);
-  if (buffer) SDL_FreeSurface(buffer);
+  if (sdl_glcontext) SDL_GL_DestroyContext(sdl_glcontext);
+  if (screen) SDL_DestroySurface(screen);
   if (sdl_texture) SDL_DestroyTexture(sdl_texture);
   if (sdl_renderer) SDL_DestroyRenderer(sdl_renderer);
   if (sdl_window) SDL_DestroyWindow(sdl_window);
@@ -696,19 +693,14 @@ static void I_ShutdownSDL(void)
 
 void I_PreInitGraphics(void)
 {
-  int p;
   dboolean endoom_export;
 
   // Initialize SDL
   unsigned int flags = 0;
   if (!(dsda_Flag(dsda_arg_nodraw) && dsda_Flag(dsda_arg_nosound)))
     flags = SDL_INIT_VIDEO;
-#ifdef PRBOOM_DEBUG
-  flags |= SDL_INIT_NOPARACHUTE;
-#endif
 
-  p = SDL_Init(flags);
-  if (p < 0)
+  if (!SDL_Init(flags))
   {
     I_Error("Could not initialize SDL [%s]", SDL_GetError());
   }
@@ -787,6 +779,21 @@ static int cmp_resolutions (const void *a, const void *b)
     return (wa == wb) ? ha - hb : wa - wb;
 }
 
+static SDL_DisplayID I_DisplayIDFromIndex(unsigned int display_index)
+{
+  int count = 0;
+  SDL_DisplayID result = SDL_GetPrimaryDisplay();
+  SDL_DisplayID *displays = SDL_GetDisplays(&count);
+
+  if (displays && display_index < count)
+  {
+    result = displays[display_index];
+  }
+
+  SDL_free(displays);
+  return result;
+}
+
 static void I_AppendResolution(SDL_DisplayMode *mode, int *current_resolution_index, int *list_size)
 {
   int i;
@@ -831,8 +838,8 @@ static void I_AppendCustomResolution(int *current_resolution_index, int *list_si
 //
 static void I_FillScreenResolutionsList(void)
 {
-  int display_index = 0;
   SDL_DisplayMode mode;
+  SDL_DisplayMode** modes = NULL;
   int i, list_size, current_resolution_index, count;
   char desired_resolution[256];
 
@@ -847,15 +854,20 @@ static void I_FillScreenResolutionsList(void)
     I_GetScreenResolution();
   }
 
-  // Don't call SDL_ListModes if SDL has not been initialized
+  // Don't list display modes if SDL has not been initialized
   count = 0;
-  if (!nodrawers)
-    count = SDL_GetNumDisplayModes(display_index);
+  if (!nodrawers) {
+    SDL_DisplayID display_id = I_DisplayIDFromIndex(0);
+    modes = SDL_GetFullscreenDisplayModes(display_id, &count);
+    if (modes == NULL) {
+      lprintf(LO_WARN, "Could not get display modes [%s]\n", SDL_GetError());
+    }
+  }
 
   list_size = 0;
   current_resolution_index = -1;
 
-  // on success, SDL_GetNumDisplayModes() always returns at least 1
+  // on success, SDL_GetFullscreenDisplayModes() always returns at least 1
   if (count > 0)
   {
     // -2 for the desired resolution and for NULL
@@ -875,7 +887,7 @@ static void I_FillScreenResolutionsList(void)
       }
       else
       {
-        SDL_GetDisplayMode(display_index, i, &mode);
+        mode = *modes[i];
       }
 
       I_AppendResolution(&mode, &current_resolution_index, &list_size);
@@ -885,6 +897,8 @@ static void I_FillScreenResolutionsList(void)
 
     screen_resolutions_list[list_size] = NULL;
   }
+
+  SDL_free(modes);
 
   snprintf(desired_resolution, sizeof(desired_resolution), "%dx%d", desired_screenwidth, desired_screenheight);
 
@@ -924,7 +938,7 @@ unsigned int I_TestCPUCacheMisses(int width, int height, unsigned int mintime)
 {
   int i, k;
   char *s, *d, *ps, *pd;
-  unsigned int tickStart;
+  Uint64 tickStart;
 
   s = (char*)Z_Malloc(width * height);
   d = (char*)Z_Malloc(width * height);
@@ -1128,7 +1142,7 @@ void I_InitScreenResolution(void)
 
 void I_SetWindowCaption(void)
 {
-  SDL_SetWindowTitle(NULL, PROJECT_NAME " " PROJECT_VERSION);
+  SDL_SetWindowTitle(sdl_window, PROJECT_NAME " " PROJECT_VERSION);
 }
 
 //
@@ -1139,20 +1153,13 @@ void I_SetWindowCaption(void)
 
 void I_SetWindowIcon(void)
 {
-  static SDL_Surface *surface = NULL;
-
-  // do it only once, because of crash in SDL_InitVideoMode in SDL 1.3
-  if (!surface)
-  {
-    surface = SDL_CreateRGBSurfaceFrom(icon_data,
-      icon_w, icon_h, 32, icon_w * 4,
-      0xff << 0, 0xff << 8, 0xff << 16, 0xff << 24);
-  }
-
+  static const SDL_PixelFormat icon_format = SDL_PIXELFORMAT_ABGR8888;
+  SDL_Surface *surface = SDL_CreateSurfaceFrom(icon_w, icon_h, icon_format, icon_data, icon_w * SDL_BYTESPERPIXEL(icon_format));
   if (surface)
   {
-    SDL_SetWindowIcon(NULL, surface);
+    SDL_SetWindowIcon(sdl_window, surface);
   }
+  SDL_DestroySurface(surface);
 }
 
 void I_InitGraphics(void)
@@ -1186,13 +1193,14 @@ void I_InitGraphics(void)
 
 void I_UpdateVideoMode(void)
 {
-  int init_flags = SDL_WINDOW_ALLOW_HIGHDPI;
   int screen_multiply;
   int render_vsync;
   int integer_scaling;
   const char *sdl_video_window_pos;
   int sdl_video_display_index;
-  int x, y;
+  int x, y, window_w, window_h;
+  SDL_PropertiesID props;
+  SDL_WindowID sdl_video_display_id;
   const dboolean novsync = dsda_Flag(dsda_arg_timedemo) ||
                            dsda_Flag(dsda_arg_fastdemo);
 
@@ -1201,6 +1209,7 @@ void I_UpdateVideoMode(void)
   render_vsync = dsda_IntConfig(dsda_config_render_vsync) && !novsync;
   sdl_video_window_pos = dsda_StringConfig(dsda_config_sdl_video_window_pos);
   sdl_video_display_index = dsda_IntConfig(dsda_config_sdl_video_display_index);
+  sdl_video_display_id = I_DisplayIDFromIndex(sdl_video_display_index);
   screen_multiply = dsda_IntConfig(dsda_config_render_screen_multiply);
   integer_scaling = dsda_IntConfig(dsda_config_integer_scaling);
 
@@ -1217,9 +1226,8 @@ void I_UpdateVideoMode(void)
 
     I_InitScreenResolution();
 
-    if (sdl_glcontext) SDL_GL_DeleteContext(sdl_glcontext);
-    if (screen) SDL_FreeSurface(screen);
-    if (buffer) SDL_FreeSurface(buffer);
+    if (sdl_glcontext) SDL_GL_DestroyContext(sdl_glcontext);
+    if (screen) SDL_DestroySurface(screen);
     if (sdl_texture) SDL_DestroyTexture(sdl_texture);
     if (sdl_renderer) SDL_DestroyRenderer(sdl_renderer);
     SDL_DestroyWindow(sdl_window);
@@ -1228,13 +1236,7 @@ void I_UpdateVideoMode(void)
     sdl_window = NULL;
     sdl_glcontext = NULL;
     screen = NULL;
-    buffer = NULL;
     sdl_texture = NULL;
-  }
-
-  // Initialize SDL with this graphics mode
-  if (V_IsOpenGLMode()) {
-    init_flags |= SDL_WINDOW_OPENGL;
   }
 
   // [FG] aspect ratio correction for the canonical video modes
@@ -1247,8 +1249,24 @@ void I_UpdateVideoMode(void)
     ACTUALHEIGHT = SCREENHEIGHT;
   }
 
-  x = SDL_WINDOWPOS_CENTERED_DISPLAY(sdl_video_display_index);
-  y = SDL_WINDOWPOS_CENTERED_DISPLAY(sdl_video_display_index);
+  window_w = SCREENWIDTH * screen_multiply;
+  window_h = ACTUALHEIGHT * screen_multiply;
+
+  // Fix for macOS fullscreen "notch" bounds
+#ifdef SDL_PLATFORM_MACOS
+  if (desired_fullscreen && !exclusive_fullscreen)
+  {
+    SDL_Rect usable_bounds;
+    if (SDL_GetDisplayUsableBounds(sdl_video_display_id, &usable_bounds))
+    {
+      window_w = usable_bounds.w;
+      window_h = usable_bounds.h;
+    }
+  }
+#endif
+
+  x = SDL_WINDOWPOS_CENTERED_DISPLAY(sdl_video_display_id);
+  y = SDL_WINDOWPOS_CENTERED_DISPLAY(sdl_video_display_id);
   if (sdl_video_window_pos)
   {
     int nx, ny;
@@ -1259,13 +1277,17 @@ void I_UpdateVideoMode(void)
     }
   }
 
-  if (desired_fullscreen)
-  {
-    if (exclusive_fullscreen)
-      init_flags |= SDL_WINDOW_FULLSCREEN;
-    else
-      init_flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
-  }
+  props = SDL_CreateProperties();
+  SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, PROJECT_NAME " " PROJECT_VERSION);
+  SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, true);
+  SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, desired_fullscreen);
+  SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_BORDERLESS_BOOLEAN, !exclusive_fullscreen);
+  SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, !desired_fullscreen);
+  SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_OPENGL_BOOLEAN, V_IsOpenGLMode());
+  SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_X_NUMBER, x);
+  SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_Y_NUMBER, y);
+  SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, window_w);
+  SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, window_h);
 
   if (V_IsOpenGLMode())
   {
@@ -1286,72 +1308,73 @@ void I_UpdateVideoMode(void)
     //e6y: anti-aliasing
     gld_MultisamplingInit();
 
-    sdl_window = SDL_CreateWindow(
-      PROJECT_NAME " " PROJECT_VERSION,
-      x, y,
-      SCREENWIDTH * screen_multiply, ACTUALHEIGHT * screen_multiply,
-      init_flags);
+    sdl_window = SDL_CreateWindowWithProperties(props);
+
     sdl_glcontext = SDL_GL_CreateContext(sdl_window);
     SDL_SetWindowMinimumSize(sdl_window, SCREENWIDTH, ACTUALHEIGHT);
   }
   else
   {
-    int flags = SDL_RENDERER_TARGETTEXTURE;
+    sdl_window = SDL_CreateWindowWithProperties(props);
+    if (sdl_window == NULL)
+    {
+      I_Error("Could not create window [%s]", SDL_GetError());
+    }
+    sdl_renderer = SDL_CreateRenderer(sdl_window, NULL);
+    if (sdl_renderer == NULL)
+    {
+      I_Error("Could not create renderer [%s]", SDL_GetError());
+    }
 
-    if (render_vsync)
-      flags |= SDL_RENDERER_PRESENTVSYNC;
-
-    sdl_window = SDL_CreateWindow(
-      PROJECT_NAME " " PROJECT_VERSION,
-      x, y,
-      SCREENWIDTH * screen_multiply, ACTUALHEIGHT * screen_multiply,
-      init_flags);
-    sdl_renderer = SDL_CreateRenderer(sdl_window, -1, flags);
+    if (!SDL_SetRenderVSync(sdl_renderer, render_vsync))
+    {
+      lprintf(LO_ERROR, "Could not set VSync [%s]\n", SDL_GetError());
+    }
 
     SDL_SetWindowMinimumSize(sdl_window, SCREENWIDTH, ACTUALHEIGHT);
-    SDL_RenderSetLogicalSize(sdl_renderer, SCREENWIDTH, ACTUALHEIGHT);
+    SDL_SetRenderLogicalPresentation(sdl_renderer, SCREENWIDTH, ACTUALHEIGHT,
+                                     integer_scaling ? SDL_LOGICAL_PRESENTATION_INTEGER_SCALE
+                                     : SDL_LOGICAL_PRESENTATION_LETTERBOX);
 
-    // [FG] force integer scales
-    SDL_RenderSetIntegerScale(sdl_renderer, integer_scaling);
+    screen = SDL_CreateSurface(SCREENWIDTH, SCREENHEIGHT, SDL_PIXELFORMAT_INDEX8);
+    if (!screen)
+    {
+      I_Error("Could not create software video surface [%s]", SDL_GetError());
+    }
 
-    screen = SDL_CreateRGBSurface(0, SCREENWIDTH, SCREENHEIGHT, 8, 0, 0, 0, 0);
-    buffer = SDL_CreateRGBSurface(0, SCREENWIDTH, SCREENHEIGHT, 32, 0, 0, 0, 0);
-    SDL_FillRect(buffer, NULL, 0);
+    if (!SDL_CreateSurfacePalette(screen))
+    {
+      I_Error("Could not create software video palette [%s]", SDL_GetError());
+    }
 
-    sdl_texture = SDL_CreateTextureFromSurface(sdl_renderer, buffer);
-
-    if(screen == NULL) {
+    sdl_texture = SDL_CreateTexture(sdl_renderer, SDL_PIXELFORMAT_INDEX8, SDL_TEXTUREACCESS_STREAMING, SCREENWIDTH, SCREENHEIGHT);
+    if (!sdl_texture)
+    {
       I_Error("Couldn't set %dx%d video mode [%s]", SCREENWIDTH, SCREENHEIGHT, SDL_GetError());
+    }
+
+    if (!SDL_SetTexturePalette(sdl_texture, SDL_GetSurfacePalette(screen)))
+    {
+      I_Error("Could not set software texture palette [%s]", SDL_GetError());
     }
   }
 
+  SDL_DestroyProperties(props);
   // When creating the window, its not allowed to set a position in a different display
   // This allows that
   SDL_SetWindowPosition(sdl_window, x, y);
 
   if (desired_fullscreen)
   {
-    if (exclusive_fullscreen)
-      SDL_SetWindowFullscreen(sdl_window, SDL_WINDOW_FULLSCREEN);
-    else
-      SDL_SetWindowFullscreen(sdl_window, SDL_WINDOW_FULLSCREEN_DESKTOP);
+    SDL_SetWindowFullscreen(sdl_window, true);
   }
   else
   {
-    SDL_SetWindowResizable(sdl_window, SDL_TRUE);
+    SDL_SetWindowFullscreen(sdl_window, false);
+    SDL_SetWindowResizable(sdl_window, true);
   }
 
-  // Workaround for SDL 2.0.14 alt-tab bug (taken from Doom Retro)
-#if defined(_WIN32)
-  {
-     SDL_version ver;
-     SDL_GetVersion(&ver);
-     if (ver.major == 2 && ver.minor == 0 && (ver.patch == 14 || ver.patch == 16))
-     {
-        SDL_SetHintWithPriority(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, "1", SDL_HINT_OVERRIDE);
-     }
-  }
-#endif
+  SDL_SyncWindow(sdl_window);
 
   windowid = SDL_GetWindowID(sdl_window);
 
@@ -1362,7 +1385,7 @@ void I_UpdateVideoMode(void)
 
   if (V_IsSoftwareMode())
   {
-    lprintf(LO_DEBUG, "I_UpdateVideoMode: 0x%x, %s, %s\n", init_flags, screen && screen->pixels ? "SDL buffer" : "own buffer", screen && SDL_MUSTLOCK(screen) ? "lock-and-copy": "direct access");
+    lprintf(LO_DEBUG, "I_UpdateVideoMode: %s, %s\n", screen && screen->pixels ? "SDL buffer" : "own buffer", screen && SDL_MUSTLOCK(screen) ? "lock-and-copy": "direct access");
 
     // Get the info needed to render to the display
     if (!SDL_MUSTLOCK(screen))
@@ -1444,14 +1467,14 @@ void I_UpdateVideoMode(void)
 
 static void ActivateMouse(void)
 {
-  SDL_SetRelativeMouseMode(SDL_TRUE);
+  SDL_SetWindowRelativeMouseMode(sdl_window, true);
   SDL_GetRelativeMouseState(NULL, NULL);
 }
 
 static void DeactivateMouse(void)
 {
-  SDL_ShowCursor(SDL_ENABLE);
-  SDL_SetRelativeMouseMode(SDL_FALSE);
+  SDL_ShowCursor();
+  SDL_SetWindowRelativeMouseMode(sdl_window, false);
 }
 
 // Interpolates mouse input to mitigate stuttering
@@ -1507,9 +1530,12 @@ static void I_ReadMouse(void)
 
   if (window_focused)
   {
+    float mouse_x, mouse_y;
     int x, y;
 
-    SDL_GetRelativeMouseState(&x, &y);
+    SDL_GetRelativeMouseState(&mouse_x, &mouse_y);
+    x = mouse_x;
+    y = mouse_y;
     CorrectMouseStutter(&x, &y);
 
     if (x != 0 || y != 0)
@@ -1529,15 +1555,16 @@ static void I_ReadMouse(void)
 
 static dboolean MouseIsInWindow(void)
 {
-  int mouse_x, mouse_y;
+  float mouse_x, mouse_y;
+  SDL_Point pt;
 
   if (!sdl_window)
     return false;
 
   SDL_GetGlobalMouseState(&mouse_x, &mouse_y);
-
-  return mouse_x >= window_rect.x && mouse_x < window_rect.x + window_rect.w &&
-         mouse_y >= window_rect.y && mouse_y < window_rect.y + window_rect.h;
+  pt.x = (int)mouse_x;
+  pt.y = (int)mouse_y;
+  return SDL_PointInRect(&pt, &window_rect);
 }
 
 static dboolean MouseShouldBeGrabbed()
@@ -1598,13 +1625,13 @@ static dboolean MouseShouldBeGrabbed()
 // and we dont move the mouse around if we aren't focused either.
 static void UpdateFocus(void)
 {
-  Uint32 flags = 0;
+  SDL_WindowFlags flags = 0;
 
   window_focused = false;
   if(sdl_window)
   {
     flags = SDL_GetWindowFlags(sdl_window);
-    if ((flags & SDL_WINDOW_SHOWN) && !(flags & SDL_WINDOW_MINIMIZED) && (flags & SDL_WINDOW_INPUT_FOCUS))
+    if (!(flags & SDL_WINDOW_HIDDEN) && !(flags & SDL_WINDOW_MINIMIZED) && (flags & SDL_WINDOW_INPUT_FOCUS))
     {
       window_focused = true;
     }
@@ -1634,7 +1661,7 @@ void UpdateGrab(void)
       ActivateMouse();
 
     if (!demoplayback || walkcamera.type)
-      SDL_WarpMouseInWindow(sdl_window, window_rect.w / 2, window_rect.h / 2);
+      SDL_WarpMouseInWindow(sdl_window, window_rect.w / 2.0f, window_rect.h / 2.0f);
   }
   else if (currently_grabbed)
     DeactivateMouse();
@@ -1659,9 +1686,9 @@ void I_SetWindowRect()
   SDL_GetWindowSize(sdl_window, &window_rect.w, &window_rect.h);
 
   if (V_IsOpenGLMode())
-    SDL_GL_GetDrawableSize(sdl_window, &renderer_rect.w, &renderer_rect.h);
+    SDL_GetWindowSizeInPixels(sdl_window, &renderer_rect.w, &renderer_rect.h);
   else
-    SDL_GetRendererOutputSize(sdl_renderer, &renderer_rect.w, &renderer_rect.h);
+    SDL_GetCurrentRenderOutputSize(sdl_renderer, &renderer_rect.w, &renderer_rect.h);
 }
 
 void I_SetViewportRect()

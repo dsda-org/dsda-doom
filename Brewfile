@@ -12,9 +12,7 @@ brew "libzip"
 brew "mad"
 brew "portmidi"
 brew "sdl3"
-brew "sdl2-compat"
-brew "sdl2_image"
-brew "sdl2_mixer"
+brew "sdl3_mixer"
 
 # Packaging tools
 brew "dylibbundler"

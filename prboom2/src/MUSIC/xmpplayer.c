@@ -18,6 +18,8 @@
 #include "config.h"
 #endif
 
+#include "z_zone.h"
+
 #include "musicplayer.h"
 
 #ifndef HAVE_LIBXMP
@@ -142,13 +144,14 @@ static void xmp_render(void *dest, unsigned nsamp)
 {
   if (xmp_playing && !xmp_paused)
   {
-    if (xmp_play_buffer(context, dest, nsamp * 4, xmp_looping ? 0 : 1) == 0)
+    float *sdest = (float*)dest;
+    /* TODO: Avoid allocating on every call */
+    int16_t *buffer = Z_Calloc(sizeof(int16_t), nsamp * 2);
+    if (xmp_play_buffer(context, buffer, nsamp * 4, xmp_looping ? 0 : 1) == 0)
     {
-      short *sdest = (short *)dest;
-
       for (int i = 0; i < nsamp * 2; i++)
       {
-        sdest[i] = (short)(sdest[i] * xmp_volume);
+        sdest[i] = xmp_volume * ((float)buffer[i] / SHRT_MAX);
       }
     }
     else
@@ -165,6 +168,7 @@ static void xmp_render(void *dest, unsigned nsamp)
 
       memset(dest, 0, nsamp * 4);
     }
+    Z_Free(buffer);
   }
   else
   {

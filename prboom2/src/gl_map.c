@@ -33,10 +33,7 @@
 
 #include <math.h>
 
-#include "SDL.h"
-#ifdef HAVE_LIBSDL2_IMAGE
-#include "SDL_image.h"
-#endif
+#include <SDL3/SDL.h>
 
 #include "gl_opengl.h"
 #include "gl_intern.h"
@@ -87,14 +84,9 @@ void gld_InitMapPics(void)
     if (lump != LUMP_NOT_FOUND)
     {
       SDL_Surface *surf = NULL;
-#ifdef HAVE_LIBSDL2_IMAGE
-      SDL_Surface *surf_raw;
-
-      surf_raw = IMG_Load_RW(SDL_RWFromConstMem(W_LumpByNum(lump), W_LumpLength(lump)), true);
-
-      surf = SDL_ConvertSurface(surf_raw, &RGBAFormat, 0);
-      SDL_FreeSurface(surf_raw);
-#endif
+      SDL_Surface *surf_raw = SDL_LoadPNG_IO(SDL_IOFromConstMem(W_LumpByNum(lump), W_LumpLength(lump)), true);
+      surf = SDL_ConvertSurface(surf_raw, SDL_PIXELFORMAT_RGBA32);
+      SDL_DestroySurface(surf_raw);
 
       if (surf)
       {
@@ -108,7 +100,7 @@ void gld_InitMapPics(void)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP);
 
-        SDL_FreeSurface(surf);
+        SDL_DestroySurface(surf);
       }
     }
 

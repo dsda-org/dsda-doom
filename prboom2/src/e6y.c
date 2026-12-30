@@ -44,7 +44,7 @@
 #include <direct.h>
 #include <winreg.h>
 #endif
-#include <SDL_opengl.h>
+
 #include <string.h>
 #include <math.h>
 
@@ -52,10 +52,7 @@
 #include <stdarg.h>
 #include <stdlib.h>
 
-#include "SDL.h"
-#ifdef _WIN32
-#include <SDL_syswm.h>
-#endif
+#include <SDL3/SDL.h>
 
 #include "hu_lib.h"
 
@@ -756,11 +753,11 @@ dboolean HU_MouseOnDemoProgressBar(int *position_x)
 int HU_DrawDemoProgress(int force)
 {
   extern int mouse_hide_timer;
-  static unsigned int last_update = 0;
+  static Uint64 last_update = 0;
   static int prev_len = -1;
 
   int len, tics_count, diff;
-  unsigned int tick, max_period;
+  Uint64 tick, max_period;
 
   if (gamestate == GS_DEMOSCREEN || !demoplayback)
     return false;

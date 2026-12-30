@@ -34,6 +34,8 @@
 
 #include "dsda/configuration.h"
 
+#include "z_zone.h"
+
 static int init_stage_reg_writes = 1;
 
 unsigned int opl_sample_rate = 22050;
@@ -219,7 +221,9 @@ void OPL_AdjustCallbacks(float factor)
 void OPL_Render_Samples (void *dest, unsigned buffer_len)
 {
     unsigned int filled = 0;
-    int16_t *buffer = (int16_t *) dest;
+    float *dest_buffer = (float*)dest;
+    /* TODO: Avoid allocating on every call */
+    int16_t *buffer = (int16_t*)Z_Calloc(sizeof(int16_t), buffer_len * 2);
 
     // Repeatedly call the OPL emulator update function until the buffer is
     // full.
@@ -255,6 +259,10 @@ void OPL_Render_Samples (void *dest, unsigned buffer_len)
         // Invoke callbacks for this point in time.
         OPL_AdvanceTime(nsamples);
     }
+    for (unsigned int i = 0; i < buffer_len * 2; i++) {
+        dest_buffer[i] = (float)buffer[i] / SHRT_MAX;
+    }
+    Z_Free(buffer);
 }
 
 void OPL_WritePort(opl_port_t port, unsigned int value)
