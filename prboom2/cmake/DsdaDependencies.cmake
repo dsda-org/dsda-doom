@@ -20,6 +20,14 @@ if(APPLE)
   set(CMAKE_FIND_FRAMEWORK ${find_framework_backup})
 endif()
 
+# Search for FluidSynth *before* SDL3_mixer
+if(WITH_FLUIDSYNTH)
+  find_package(FluidSynth ${dsda_strict_keyword})
+  if(FluidSynth_FOUND)
+    set(HAVE_LIBFLUIDSYNTH TRUE)
+  endif()
+endif()
+
 find_package(SDL3 3.4 REQUIRED CONFIG REQUIRED COMPONENTS SDL3)
 find_package(SDL3_mixer REQUIRED)
 find_package(SndFile 1.0.29 REQUIRED)
@@ -39,13 +47,6 @@ if(WITH_MAD)
   find_package(mad ${dsda_strict_keyword})
   if(mad_FOUND)
     set(HAVE_LIBMAD TRUE)
-  endif()
-endif()
-
-if(WITH_FLUIDSYNTH)
-  find_package(FluidSynth ${dsda_strict_keyword})
-  if(FluidSynth_FOUND)
-    set(HAVE_LIBFLUIDSYNTH TRUE)
   endif()
 endif()
 
