@@ -87,25 +87,6 @@ int I_ScreenShot(const char *fname)
   return result;
 }
 
-static SDL_Surface *I_ReadFullRenderOutput(void)
-{
-  SDL_RendererLogicalPresentation presentation;
-  SDL_Surface *readback = NULL;
-  int logical_w, logical_h;
-
-  SDL_GetRenderLogicalPresentation(sdl_renderer, &logical_w, &logical_h, &presentation);
-  SDL_SetRenderLogicalPresentation(sdl_renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
-  readback = SDL_RenderReadPixels(sdl_renderer, NULL);
-  SDL_SetRenderLogicalPresentation(sdl_renderer, logical_w, logical_h, presentation);
-
-  if (!readback)
-  {
-    lprintf(LO_ERROR, "SDL_RenderReadPixels: %s\n", SDL_GetError());
-  }
-
-  return readback;
-}
-
 // NSM
 // returns current screen contents as RGB24 (raw)
 // returned pointer should be freed when done
@@ -127,9 +108,10 @@ unsigned char *I_GrabScreen(void)
     return gld_ReadScreen();
   }
 
-  readback = I_ReadFullRenderOutput();
+  readback = SDL_RenderReadPixels(sdl_renderer, NULL);
   if (!readback)
   {
+    lprintf(LO_ERROR, "SDL_RenderReadPixels: %s\n", SDL_GetError());
     return NULL;
   }
 
