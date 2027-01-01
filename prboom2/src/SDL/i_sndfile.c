@@ -13,7 +13,7 @@
 // DESCRIPTION:
 //      Load sound lumps with libsndfile.
 
-#include "SDL.h"
+#include <SDL3/SDL.h>
 #include "sndfile.h"
 
 #include "lprintf.h"
@@ -49,7 +49,7 @@ static sf_count_t sfvio_read(void *ptr, sf_count_t count, void *user_data)
 static sf_count_t sfvio_tell(void *user_data)
 {
   return mem_ftell((MEMFILE *)user_data);
-} 
+}
 
 void *Load_SNDFile(const void *data, SDL_AudioSpec *sample, void **sampledata,
                    Uint32 *samplelen)
@@ -136,7 +136,7 @@ void *Load_SNDFile(const void *data, SDL_AudioSpec *sample, void **sampledata,
 
   sample->channels = sfinfo.channels;
   sample->freq = sfinfo.samplerate;
-  sample->format = float_format ? AUDIO_F32 : AUDIO_S16;
+  sample->format = float_format ? SDL_AUDIO_F32 : SDL_AUDIO_S16;
 
   *sampledata = local_sampledata;
   *samplelen = local_samplelen;

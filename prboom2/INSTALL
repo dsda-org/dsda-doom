@@ -2,16 +2,19 @@ Basic Installation (ZIP, tarball, Git)
 ==================
 Prerequisites
 
-1. To compile DSDA-Doom, you need at least SDL2. For various extensions and optional features, the following are also required:
-   - SDL2_image (for high-res textures in OpenGL and PNG screenshots)
-   - For music support, some or all of:
-     * SDL2_mixer (MIDI, TiMidity)
-     * FluidSynth (MIDI)
-     * PortMidi (MIDI)
-     * MAD (MP3)
-     * libxmp (various tracker-style formats)
-     * vorbisfile (OGG)
-     * libsndfile (various formats)
+1. DSDA-Doom uses several dependencies, you are required to have:
+   - SDL3 3.4.0 or newer
+   - SDL3_mixer
+   - libzip
+   - zlib
+   - libsndfile
+
+For various music support, the following are also required:
+   - FluidSynth (MIDI)
+   - PortMidi (MIDI)
+   - MAD (MP3)
+   - libxmp (various tracker-style formats)
+   - vorbisfile (OGG)
 
 You will need `cmake` and `make` if you haven't already installed them.
 
@@ -19,13 +22,13 @@ On a typical Debian or Ubuntu system, these commands may be sufficient:
 `sudo apt install build-essential cmake git`
 
 As well as the following:
-`sudo apt-get install libsdl2-dev libsdl2-image-dev libsdl2-mixer-dev libfluidsynth-dev libportmidi-dev libmad0-dev libxmp-dev libvorbis-dev libzip-dev zipcmp zipmerge ziptool fluidsynth libglu1-mesa-dev libsndfile1-dev`
+`sudo apt-get install libsdl3-dev libsdl3-mixer-dev libfluidsynth-dev libportmidi-dev libmad0-dev libxmp-dev libvorbis-dev libzip-dev zipcmp zipmerge ziptool fluidsynth libglu1-mesa-dev libsndfile1-dev`
 
 On a typical Fedora system, these commands may be sufficient:
 `dnf install cmake git gcc gcc-g++`
 
 As well as the following:
-`sudo dnf install SDL2_mixer-devel SDL2_image-devel mesa-libGLU-devel libzip-devel libzip-tools zlib-static libvorbis-devel libmad-devel libxmp-devel portmidi-devel fluidsynth-devel libsndfile-devel`
+`sudo dnf install SDL3-devel SDL3_mixer-devel mesa-libGLU-devel libzip-devel libzip-tools zlib-static libvorbis-devel libmad-devel libxmp-devel portmidi-devel fluidsynth-devel libsndfile-devel`
 
 2. Clone the repository and navigate to the directory containing the DSDA-Doom distribution (the directory this file is in, prboom2).
 `git clone https://github.com/dsda-org/dsda-doom.git`

@@ -28,8 +28,7 @@
  *---------------------------------------------------------------------
  */
 
-#include "SDL.h"
-#include "SDL_thread.h"
+#include <SDL3/SDL.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -581,7 +580,7 @@ void I_CaptureFrame (void)
   snd = I_GrabSound (nsampreq);
   if (snd)
   {
-    if (fwrite (snd, nsampreq * 4, 1, soundpipe.f_stdin) != 1)
+    if (fwrite (snd, nsampreq * 4 * 2, 1, soundpipe.f_stdin) != 1)
       lprintf(LO_WARN, "I_CaptureFrame: error writing soundpipe.\n");
     //Z_Free (snd); // static buffer
   }

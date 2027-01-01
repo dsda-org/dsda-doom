@@ -211,24 +211,19 @@ static void mp_stop (void)
 }
 
 // convert from mad's internal fixed point representation
-static inline short mp_fixtoshort (mad_fixed_t f)
+static inline float mp_fixtoclippedfloat (mad_fixed_t f)
 {
-  // clip
-  if (f < -MAD_F_ONE)
-    f = -MAD_F_ONE;
-  if (f > MAD_F_ONE)
-    f = MAD_F_ONE;
-  // apply volume before conversion to 16bit
-  f /= 15;
-  f *= mp_volume;
-  f >>= (MAD_F_FRACBITS - 15);
-
-  return (short) f;
+  float res = mad_f_todouble(f);
+  if (res > 1.0f)
+    res = 1.0f;
+  if (res < -1.0f)
+    res = -1.0f;
+  return res * (mp_volume / 15.0f);
 }
 
 static void mp_render_ex (void *dest, unsigned nsamp)
 {
-  short *sout = (short *) dest;
+  float *sout = (float *) dest;
 
   int localerrors = 0;
 
@@ -243,10 +238,10 @@ static void mp_render_ex (void *dest, unsigned nsamp)
     // write any leftover data from last MP3 frame
     while (mp_leftoversamps > 0 && nsamp > 0)
     {
-      short s = mp_fixtoshort (Synth.pcm.samples[0][mp_leftoversamppos]);
+      float s = mp_fixtoclippedfloat (Synth.pcm.samples[0][mp_leftoversamppos]);
       *sout++ = s;
       if (Synth.pcm.channels == 2)
-        s = mp_fixtoshort (Synth.pcm.samples[1][mp_leftoversamppos]);
+        s = mp_fixtoclippedfloat (Synth.pcm.samples[1][mp_leftoversamppos]);
       // if mono, just duplicate the first channel again
       *sout++ = s;
 
@@ -310,12 +305,6 @@ static void mp_render_ex (void *dest, unsigned nsamp)
   // NOT REACHED
 }
 
-static void mp_render (void *dest, unsigned nsamp)
-{
-  I_ResampleStream (dest, nsamp, mp_render_ex, Header.samplerate, mp_samplerate_target);
-}
-
-
 const music_player_t mp_player =
 {
   mp_name,
@@ -328,7 +317,7 @@ const music_player_t mp_player =
   mp_unregistersong,
   mp_play,
   mp_stop,
-  mp_render
+  mp_render_ex
 };
 
 #endif // HAVE_LIBMAD

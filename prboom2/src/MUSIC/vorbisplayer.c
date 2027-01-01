@@ -344,7 +344,7 @@ static void vorb_render_ex (void *dest, unsigned nsamp)
 {
   // no workie on files that dynamically change sampling rate
 
-  short *sout = (short *) dest;
+  float *sout = (float *) dest;
 
   int bitstreamnum; // not used
 
@@ -419,21 +419,21 @@ static void vorb_render_ex (void *dest, unsigned nsamp)
       return;
     }
 
-    multiplier = 16384.0f / 15.0f * vorb_volume;
+    multiplier = vorb_volume / 15.0f;
     // volume and downmix
     if (vinfo->channels == 2)
     {
       for (i = 0; i < numread; i++, sout += 2)
       { // data is preclipped?
-        sout[0] = (short) (pcmdata[0][i] * multiplier);
-        sout[1] = (short) (pcmdata[1][i] * multiplier);
+        sout[0] = pcmdata[0][i] * multiplier;
+        sout[1] = pcmdata[1][i] * multiplier;
       }
     }
     else // mono
     {
       for (i = 0; i < numread; i++, sout += 2)
       {
-        sout[0] = sout [1] = (short) (pcmdata[0][i] * multiplier);
+        sout[0] = sout [1] = pcmdata[0][i] * multiplier;
       }
     }
     nsamp -= numread;
@@ -443,12 +443,6 @@ static void vorb_render_ex (void *dest, unsigned nsamp)
   }
 
 }
-
-static void vorb_render (void *dest, unsigned nsamp)
-{
-  I_ResampleStream (dest, nsamp, vorb_render_ex, vorb_samplerate_in, vorb_samplerate_target);
-}
-
 
 const music_player_t vorb_player =
 {
@@ -462,7 +456,7 @@ const music_player_t vorb_player =
   vorb_unregistersong,
   vorb_play,
   vorb_stop,
-  vorb_render
+  vorb_render_ex
 };
 
 #endif // HAVE_LIBVORBISFILE

@@ -15,7 +15,7 @@
 //	DSDA Game Controller
 //
 
-#include "SDL.h"
+#include <SDL3/SDL.h>
 
 #include "d_event.h"
 #include "d_main.h"
@@ -27,20 +27,20 @@
 #include "game_controller.h"
 
 static int use_game_controller;
-static SDL_GameController* game_controller;
+static SDL_Gamepad* game_controller;
 
 typedef struct {
-  SDL_GameControllerAxis axis;
+  SDL_GamepadAxis axis;
   int deadzone;
   int sensitivity;
 } axis_t;
 
-static axis_t left_analog_x = { SDL_CONTROLLER_AXIS_LEFTX };
-static axis_t left_analog_y = { SDL_CONTROLLER_AXIS_LEFTY };
-static axis_t right_analog_x = { SDL_CONTROLLER_AXIS_RIGHTX };
-static axis_t right_analog_y = { SDL_CONTROLLER_AXIS_RIGHTY };
-static axis_t left_trigger = { SDL_CONTROLLER_AXIS_TRIGGERLEFT };
-static axis_t right_trigger = { SDL_CONTROLLER_AXIS_TRIGGERRIGHT };
+static axis_t left_analog_x = { SDL_GAMEPAD_AXIS_LEFTX };
+static axis_t left_analog_y = { SDL_GAMEPAD_AXIS_LEFTY };
+static axis_t right_analog_x = { SDL_GAMEPAD_AXIS_RIGHTX };
+static axis_t right_analog_y = { SDL_GAMEPAD_AXIS_RIGHTY };
+static axis_t left_trigger = { SDL_GAMEPAD_AXIS_LEFT_TRIGGER };
+static axis_t right_trigger = { SDL_GAMEPAD_AXIS_RIGHT_TRIGGER };
 
 static int swap_analogs;
 
@@ -80,7 +80,7 @@ const char* dsda_GameControllerButtonName(int button) {
 static float dsda_AxisValue(axis_t* axis) {
   int value;
 
-  value = SDL_GameControllerGetAxis(game_controller, axis->axis);
+  value = SDL_GetGamepadAxis(game_controller, axis->axis);
 
   // the positive axis max is 1 less
   if (value > (axis->deadzone - 1))
@@ -118,7 +118,7 @@ static void dsda_PollRightStick(void) {
 static inline int PollButton(dsda_game_controller_button_t button)
 {
   // This depends on enums having same values
-  return SDL_GameControllerGetButton(game_controller, (SDL_GameControllerButton) button) << button;
+  return SDL_GetGamepadButton(game_controller, (SDL_GamepadButton) button) << button;
 }
 
 void dsda_PollGameControllerButtons(void) {
@@ -201,9 +201,9 @@ void dsda_InitGameController(void) {
     return;
 
   dsda_InitGameControllerParameters();
-  SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER);
+  SDL_InitSubSystem(SDL_INIT_GAMEPAD);
 
-  num_joysticks = SDL_NumJoysticks();
+  SDL_GetJoysticks(&num_joysticks);
 
   if (use_game_controller > num_joysticks) {
     lprintf(LO_WARN, "dsda_InitGameController: invalid joystick %d\n",
@@ -211,13 +211,13 @@ void dsda_InitGameController(void) {
     return;
   }
 
-  if (!SDL_IsGameController(use_game_controller - 1)) {
+  if (!SDL_IsGamepad(use_game_controller - 1)) {
     lprintf(LO_WARN, "dsda_InitGameController: unsupported joystick %d\n",
             use_game_controller);
     return;
   }
 
-  game_controller = SDL_GameControllerOpen(use_game_controller - 1);
+  game_controller = SDL_OpenGamepad(use_game_controller - 1);
 
   if (!game_controller) {
     lprintf(LO_ERROR, "dsda_InitGameController: error opening game controller %d\n",
@@ -225,5 +225,5 @@ void dsda_InitGameController(void) {
     return;
   }
 
-  lprintf(LO_DEBUG, "Opened game controller %s\n", SDL_GameControllerName(game_controller));
+  lprintf(LO_DEBUG, "Opened game controller %s\n", SDL_GetGamepadName(game_controller));
 }

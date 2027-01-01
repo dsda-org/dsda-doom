@@ -37,8 +37,6 @@
 
 #include "gl_opengl.h"
 
-#include <SDL.h>
-
 #include "gl_intern.h"
 
 #include "i_main.h"

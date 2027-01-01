@@ -39,10 +39,6 @@
 
 #include "gl_opengl.h"
 
-#include <SDL.h>
-#ifdef HAVE_LIBSDL2_IMAGE
-#include <SDL_image.h>
-#endif
 #include "doomstat.h"
 #include "v_video.h"
 #include "gl_intern.h"

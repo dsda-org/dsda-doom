@@ -832,7 +832,7 @@ dsda_config_t dsda_config[dsda_config_count] = {
   },
   [dsda_config_cap_soundcommand] = {
     "cap_soundcommand", dsda_config_cap_soundcommand,
-    CONF_STRING("ffmpeg -f s16le -ar %s -ac 2 -i - -c:a libopus -y temp_a.nut")
+    CONF_STRING("ffmpeg -f f32le -ar %s -ac 2 -i - -c:a libopus -y temp_a.nut")
   },
   [dsda_config_cap_videocommand] = {
     "cap_videocommand", dsda_config_cap_videocommand,

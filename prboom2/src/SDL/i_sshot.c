@@ -38,11 +38,7 @@
 
 #include <stdlib.h>
 
-#include "SDL.h"
-
-#ifdef HAVE_LIBSDL2_IMAGE
-#include <SDL_image.h>
-#endif
+#include <SDL3/SDL.h>
 
 #include "doomstat.h"
 #include "doomdef.h"
@@ -59,8 +55,11 @@ int renderH;
 
 void I_UpdateRenderSize(void)
 {
-  renderW = renderer_rect.w;
-  renderH = renderer_rect.h;
+  if (!sdl_renderer || !SDL_GetCurrentRenderOutputSize(sdl_renderer, &renderW, &renderH))
+  {
+    renderW = renderer_rect.w;
+    renderH = renderer_rect.h;
+  }
 }
 
 //
@@ -75,18 +74,15 @@ int I_ScreenShot(const char *fname)
 
   if (pixels)
   {
-    screenshot = SDL_CreateRGBSurfaceFrom(pixels, renderW, renderH, 24,
-      renderW * 3, 0x000000ff, 0x0000ff00, 0x00ff0000, 0);
+    screenshot = SDL_CreateSurfaceFrom(renderW, renderH,
+                               SDL_PIXELFORMAT_RGB24,
+                                      pixels, renderW * 3);
   }
 
   if (screenshot)
   {
-#ifdef HAVE_LIBSDL2_IMAGE
-    result = IMG_SavePNG(screenshot, fname);
-#else
-    result = SDL_SaveBMP(screenshot, fname);
-#endif
-    SDL_FreeSurface(screenshot);
+    result = SDL_SavePNG(screenshot, fname);
+    SDL_DestroySurface(screenshot);
   }
   return result;
 }
@@ -102,6 +98,7 @@ unsigned char *I_GrabScreen(void)
 {
   static unsigned char *pixels = NULL;
   static int pixels_size = 0;
+  SDL_Surface* readback = NULL;
   int size;
 
   I_UpdateRenderSize();
@@ -111,6 +108,15 @@ unsigned char *I_GrabScreen(void)
     return gld_ReadScreen();
   }
 
+  readback = SDL_RenderReadPixels(sdl_renderer, NULL);
+  if (!readback)
+  {
+    lprintf(LO_ERROR, "SDL_RenderReadPixels: %s\n", SDL_GetError());
+    return NULL;
+  }
+
+  renderW = readback->w;
+  renderH = readback->h;
   size = renderW * renderH * 3;
   if (!pixels || size > pixels_size)
   {
@@ -120,9 +126,17 @@ unsigned char *I_GrabScreen(void)
 
   if (pixels && size)
   {
-    SDL_Rect screen = { 0, 0, renderW, renderH };
-    SDL_RenderReadPixels(sdl_renderer, &screen, SDL_PIXELFORMAT_RGB24, pixels, renderW * 3);
+    static const SDL_PixelFormat dest_format = SDL_PIXELFORMAT_RGB24;
+    if (!SDL_ConvertPixels(readback->w, readback->h,
+                           readback->format, readback->pixels, readback->pitch,
+                           dest_format, pixels, renderW * SDL_BYTESPERPIXEL(dest_format)))
+    {
+      lprintf(LO_ERROR, "I_GrabScreen: %s\n", SDL_GetError());
+      SDL_DestroySurface(readback);
+      return NULL;
+    }
   }
 
+  SDL_DestroySurface(readback);
   return pixels;
 }

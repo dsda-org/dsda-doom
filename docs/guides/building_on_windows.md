@@ -123,7 +123,7 @@ pacman -S mingw-w64-ucrt-x86_64-gcc cmake git ninja pkgconf
 Additionally, you will need the following external libraries:
 
 ```
-pacman -S mingw-w64-ucrt-x86_64-libxmp mingw-w64-ucrt-x86_64-fluidsynth mingw-w64-ucrt-x86_64-libmad mingw-w64-ucrt-x86_64-libvorbis mingw-w64-ucrt-x86_64-libzip mingw-w64-ucrt-x86_64-portmidi mingw-w64-ucrt-x86_64-SDL2 mingw-w64-ucrt-x86_64-SDL2_image mingw-w64-ucrt-x86_64-SDL2_mixer mingw-w64-ucrt-x86_64-libsndfile
+pacman -S mingw-w64-ucrt-x86_64-libxmp mingw-w64-ucrt-x86_64-fluidsynth mingw-w64-ucrt-x86_64-libmad mingw-w64-ucrt-x86_64-libvorbis mingw-w64-ucrt-x86_64-libzip mingw-w64-ucrt-x86_64-portmidi mingw-w64-ucrt-x86_64-sdl3 mingw-w64-ucrt-x86_64-sdl3-mixer mingw-w64-ucrt-x86_64-libsndfile
 ```
 
 ### Building
@@ -189,7 +189,7 @@ This is not related to build issues, DSDA-Doom is only a Doom port. You will nee
 
 When using MSVC, this most likely means vcpkg was not used. If you are using Visual Studio, make sure you ran `vcpkg integrate install`. If you are building from a terminal or Visual Studio, make sure you used vcpkg's CMake toolchain. In either case, you want to delete the cache (CMakeCache.txt) and re-run the configure step.
 
-When using MSYS2, this most likely means you did not install the correct dependencies. Make sure you are using the same environment everywhere, if you install the `mingw-w64-clang-x86_64-` packages, you cannot use them from the UCRT64 profile, etc. Also make sure you installed the correct version of dependencies. SDL, SDL_image, and SDL_mixer have both version 2 and 1.2 available, currently we require version 2.
+When using MSYS2, this most likely means you did not install the correct dependencies. Make sure you are using the same environment everywhere, if you install the `mingw-w64-clang-x86_64-` packages, you cannot use them from the UCRT64 profile, etc. Also make sure you installed the correct version of dependencies. SDL and SDL_mixer have had several major releases that can be installed in parallel, currently SDL 3.4.0 or newer is required along with SDL_mixer 3.2.0 or above.
 
 ### vcpkg: The term 'vcpkg' is not recognized as a name of a cmdlet, function, script file, or executable program.
 

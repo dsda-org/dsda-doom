@@ -96,9 +96,8 @@ jobs:
             ${{ matrix.config.msys-env }}-libmad
             ${{ matrix.config.msys-env }}-libvorbis
             ${{ matrix.config.msys-env }}-portmidi
-            ${{ matrix.config.msys-env }}-SDL2
-            ${{ matrix.config.msys-env }}-SDL2_image
-            ${{ matrix.config.msys-env }}-SDL2_mixer
+            ${{ matrix.config.msys-env }}-sdl3
+            ${{ matrix.config.msys-env }}-sdl3-mixer
             ${{ matrix.config.msys-env }}-libsndfile
             ${{ matrix.config.msys-env }}-libzip
 
@@ -131,10 +130,8 @@ jobs:
         with:
           install-linux-dependencies: true
           version: 3-latest
-          version-sdl2-compat: 2-latest
-          version-sdl-mixer: 2-latest
-          cmake-arguments: -DSDL2MIXER_VENDORED=ON -DSDL2MIXER_SAMPLES=OFF
-          version-sdl-image: 2-latest
+          version-sdl-mixer: 3-latest
+          cmake-arguments: -DSDL3MIXER_VENDORED=ON -DSDL3MIXER_SAMPLES=OFF
           build-type: RelWithDebInfo
           pre-release: false
           add-to-environment: true

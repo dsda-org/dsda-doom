@@ -14,15 +14,12 @@
         "liblzma"
       ]
     },
-    "sdl2",
+    "sdl3",
     {
-      "name": "sdl2-mixer",
+      "name": "sdl3-mixer",
       "features": [
-        "fluidsynth",
-        "libflac",
-        "libmodplug",
-        "mpg123",
-        "opusfile"
+        "libvorbis",
+        "mpg123"
       ]
     },
     "zlib"
@@ -62,12 +59,6 @@
       "description": "Build with PortMidi support",
       "dependencies": [
         "portmidi"
-      ]
-    },
-    "sdl2-image": {
-      "description": "Build with SDL2_image support",
-      "dependencies": [
-        "sdl2-image"
       ]
     }
   }

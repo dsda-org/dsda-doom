@@ -2084,13 +2084,11 @@ static void AM_drawPlayers(void)
   mpoint_t pt;
   fixed_t scale;
 
-#if defined(HAVE_LIBSDL2_IMAGE)
   if (V_IsOpenGLMode())
   {
     if (map_things_appearance == map_things_appearance_icon)
       return;
   }
-#endif
 
   if (map_things_appearance == map_things_appearance_scaled)
     scale = (BETWEEN(4<<FRACBITS, 256<<FRACBITS, plr->mo->radius)>>FRACTOMAPBITS);
@@ -2417,7 +2415,6 @@ static void AM_drawThings(void)
   mline_t* lineguy = thintriangle_guy;
   int lineguylines = NUMTHINTRIANGLEGUYLINES;
 
-#if defined(HAVE_LIBSDL2_IMAGE)
   if (V_IsOpenGLMode())
   {
     if (map_things_appearance == map_things_appearance_icon)
@@ -2426,7 +2423,6 @@ static void AM_drawThings(void)
       return;
     }
   }
-#endif
 
   if (dsda_RevealAutomap() != 2)
     return;
@@ -2686,13 +2682,11 @@ static void AM_drawMarks(void)
   if (map_trail_mode && dsda_RevealAutomap())
     AM_drawPlayerTrail();
 
-#if defined(HAVE_LIBSDL2_IMAGE)
   if (V_IsOpenGLMode())
   {
     if (map_things_appearance == map_things_appearance_icon)
       return;
   }
-#endif
 
   for (i = 0; i < markpointnum; i++) // killough 2/22/98: remove automap mark limit
   {
@@ -3014,12 +3008,10 @@ void AM_Drawer (dboolean minimap)
     gld_DrawMapLines();
     M_ArrayClear(&map_lines);
 
-#if defined(HAVE_LIBSDL2_IMAGE)
     if (map_things_appearance == map_things_appearance_icon)
     {
       gld_DrawNiceThings(f_x, f_y, f_w, f_h);
     }
-#endif
   }
 
   AM_drawMarks();

@@ -427,39 +427,28 @@ static void fl_setvolume (int v)
 }
 
 
-static void fl_writesamples_ex (short *dest, int nsamp)
+static void fl_writesamples_ex (float *dest, int nsamp)
 { // does volume conversion and then writes samples
   int i;
-  float multiplier = 16384.0f / 15.0f * f_volume;
+  float multiplier = f_volume / 15.0f;
 
-  static float *fbuff = NULL;
-  static int fbuff_siz = 0;
-
-  if (nsamp * 2 > fbuff_siz)
-  {
-    float *newfbuff = (float*)realloc (fbuff, nsamp * 2 * sizeof (float));
-	if (!newfbuff) return;
-	fbuff = newfbuff;
-    fbuff_siz = nsamp * 2;
-  }
-
-  fluid_synth_write_float (f_syn, nsamp, fbuff, 0, 2, fbuff, 1, 2);
+  fluid_synth_write_float (f_syn, nsamp, dest, 0, 2, dest, 1, 2);
 
   for (i = 0; i < nsamp * 2; i++)
   {
     // data is NOT already clipped
-	  float f = fbuff[i];
+	  float f = dest[i];
     if (f > 1.0f)
       f = 1.0f;
     if (f < -1.0f)
       f = -1.0f;
-    dest[i] = (short) (f * multiplier);
+    dest[i] = f * multiplier;
   }
 }
 
 static void fl_render (void *vdest, unsigned length)
 {
-  short *dest = (short*)vdest;
+  float *dest = (float*)vdest;
 
   unsigned sampleswritten = 0;
   unsigned samples;
