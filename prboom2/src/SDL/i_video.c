@@ -1191,6 +1191,25 @@ void I_InitGraphics(void)
   }
 }
 
+void SetSDLExclusiveFullscreen(SDL_WindowID id, int width, int height)
+{
+  int count;
+  SDL_DisplayMode **modes = SDL_GetFullscreenDisplayModes(id, &count);
+  if (modes)
+  {
+    for (int i = 0; i < count; i++)
+    {
+      SDL_DisplayMode *mode = modes[i];
+      if (mode->w == width && mode->h == height)
+      {
+        SDL_SetWindowFullscreenMode(sdl_window, mode);
+        break;
+      }
+    }
+    SDL_free(modes);
+  }
+}
+
 void I_UpdateVideoMode(void)
 {
   int screen_multiply;
@@ -1281,7 +1300,6 @@ void I_UpdateVideoMode(void)
   SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, PROJECT_NAME " " PROJECT_VERSION);
   SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, true);
   SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, desired_fullscreen);
-  SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_BORDERLESS_BOOLEAN, !exclusive_fullscreen);
   SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, !desired_fullscreen);
   SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_OPENGL_BOOLEAN, V_IsOpenGLMode());
   SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_X_NUMBER, x);
@@ -1366,6 +1384,10 @@ void I_UpdateVideoMode(void)
 
   if (desired_fullscreen)
   {
+    if (exclusive_fullscreen)
+      SetSDLExclusiveFullscreen(sdl_video_display_id, window_w, window_h);
+    else
+      SDL_SetWindowFullscreenMode(sdl_window, NULL);
     SDL_SetWindowFullscreen(sdl_window, true);
   }
   else
